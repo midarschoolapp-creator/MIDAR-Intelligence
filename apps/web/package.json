@@ -15,6 +15,7 @@
     "db:apply:bootstrap": "wrangler d1 execute madar-intelligence --file ../../.bootstrap.sql"
   },
   "dependencies": {
+    "@madar/agents": "*",
     "@madar/core": "*",
     "@madar/db": "*",
     "next": "^15.3.0",

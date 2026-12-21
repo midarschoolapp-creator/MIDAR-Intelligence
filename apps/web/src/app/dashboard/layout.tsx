@@ -2,7 +2,7 @@ import { ROLE_LABELS } from '@madar/core';
 import { requireSession } from '@/lib/auth';
 
 const NAV_SECTIONS = [
-  { label: 'العقل المركزي', href: null },
+  { label: 'العقل المركزي', href: '/dashboard/brain' },
   { label: 'لوحة القيادة', href: '/dashboard' },
   { label: 'المؤسسات', href: null },
   { label: 'العملاء المحتملون', href: null },
@@ -27,7 +27,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </div>
           <div>
             <div className="text-sm font-bold text-ink-900">Madar Intelligence</div>
-            <div className="text-xs text-ink-500">النسخة 0.2 — المرحلة 2</div>
+            <div className="text-xs text-ink-500">النسخة 0.3 — المرحلة 3</div>
           </div>
         </div>
 

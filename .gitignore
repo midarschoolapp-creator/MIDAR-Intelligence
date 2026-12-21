@@ -33,3 +33,5 @@ npm-debug.log*
 .open-next/
 .dev.vars
 .bootstrap.sql
+
+.sample-seed.sql

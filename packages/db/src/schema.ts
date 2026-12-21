@@ -60,6 +60,7 @@ export const APPROVAL_STATUSES_DB = ['pending', 'approved', 'rejected'] as const
 export const JOB_STATUSES_DB = ['queued', 'running', 'succeeded', 'failed', 'cancelled'] as const;
 export const RUN_STATUSES_DB = ['running', 'succeeded', 'failed'] as const;
 export const ACTOR_TYPES_DB = ['user', 'agent', 'system'] as const;
+export const MESSAGE_ROLES_DB = ['user', 'assistant'] as const;
 
 // ---------------------------------------------------------------------------
 // المساحات والقطاعات والأسواق
@@ -457,6 +458,45 @@ export const usageCosts = sqliteTable(
 );
 
 // ---------------------------------------------------------------------------
+// العقل المركزي: المحادثات والرسائل (المرحلة 3)
+// ---------------------------------------------------------------------------
+export const conversations = sqliteTable(
+  'conversations',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    title: text('title').notNull().default('محادثة جديدة'),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [index('conversations_tenant_idx').on(t.tenantId, t.updatedAt)],
+);
+
+export const messages = sqliteTable(
+  'messages',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    role: text('role', { enum: MESSAGE_ROLES_DB }).notNull(),
+    content: text('content').notNull(),
+    /** تفاصيل الرد: الوكلاء المستخدمون، معرفات التشغيل، المصادر، التكلفة */
+    meta: text('meta', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (t) => [index('messages_conversation_idx').on(t.conversationId, t.createdAt)],
+);
+
+// ---------------------------------------------------------------------------
 // سجل التدقيق
 // ---------------------------------------------------------------------------
 
@@ -491,3 +531,5 @@ export type Lead = typeof leads.$inferSelect;
 export type Approval = typeof approvals.$inferSelect;
 export type Job = typeof jobs.$inferSelect;
 export type AgentRun = typeof agentRuns.$inferSelect;
+export type Conversation = typeof conversations.$inferSelect;
+export type Message = typeof messages.$inferSelect;

@@ -4,12 +4,16 @@ import { requireSession } from '@/lib/auth';
 
 export const metadata: Metadata = { title: 'لوحة القيادة — Madar Intelligence' };
 
-const STAGE_TWO_ITEMS = [
+const STAGE_ITEMS = [
   { title: 'هيكل المشروع المستقل', done: true },
   { title: 'مخطط قاعدة البيانات (Cloudflare D1 + Drizzle)', done: true },
   { title: 'الأدوار والصلاحيات', done: true },
   { title: 'تسجيل الدخول وسجل التدقيق', done: true },
-  { title: 'ربط قاعدة بيانات حقيقية وتشغيل الاختبار', done: false },
+  { title: 'ربط قاعدة بيانات حقيقية والنشر على Cloudflare', done: true },
+  { title: 'العقل المركزي ومحادثة الأوامر العربية', done: true },
+  { title: 'الوكلاء المتخصصون (5 وكلاء + منسق)', done: true },
+  { title: 'أدوات محددة مسبقًا بدون SQL حر', done: true },
+  { title: 'سجل تشغيلات الوكلاء والتكلفة', done: true },
 ];
 
 export default async function DashboardPage({
@@ -32,7 +36,7 @@ export default async function DashboardPage({
       <section>
         <h1 className="text-2xl font-bold text-ink-900">لوحة القيادة</h1>
         <p className="mt-2 text-sm text-ink-500">
-          مرحبًا بك في مساحة العمل. هذه الصفحة تعرض حالة المرحلة الثانية من مشروع Madar Intelligence.
+          مرحبًا بك في مساحة العمل. هذه الصفحة تعرض حالة مشروع Madar Intelligence (المرحلة الثالثة مكتملة).
         </p>
       </section>
 
@@ -59,9 +63,9 @@ export default async function DashboardPage({
       </section>
 
       <section className="rounded-2xl border border-black/5 bg-white p-6">
-        <h2 className="mb-4 text-lg font-bold text-ink-900">جاهزية المرحلة الثانية</h2>
+        <h2 className="mb-4 text-lg font-bold text-ink-900">حالة المراحل</h2>
         <ul className="space-y-3">
-          {STAGE_TWO_ITEMS.map((item) => (
+          {STAGE_ITEMS.map((item) => (
             <li key={item.title} className="flex items-center gap-3 text-sm">
               <span
                 className={
@@ -76,6 +80,15 @@ export default async function DashboardPage({
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="rounded-2xl border border-black/5 bg-white p-6">
+        <h2 className="mb-2 text-lg font-bold text-ink-900">العقل المركزي</h2>
+        <p className="text-sm text-ink-500">
+          {can(session.role, 'agents:run')
+            ? 'افتح صفحة «العقل المركزي» من القائمة واكتب أمرك بالعربية (مثال: «أعطني تقريرًا عن وضع البيانات»).'
+            : 'تشغيل الوكلاء متاح لأدوار المالك والمدير والمحلل.'}
+        </p>
       </section>
 
       <section className="rounded-2xl border border-black/5 bg-white p-6">
