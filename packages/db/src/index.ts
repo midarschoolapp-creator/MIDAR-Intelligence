@@ -1,3 +1,2 @@
-export * from './schema';
-export * from './client';
-export * from './audit';
+export { getDb } from './client';
+export { audit } from './audit';
