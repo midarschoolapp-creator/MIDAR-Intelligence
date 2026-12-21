@@ -1,0 +1,33 @@
+{
+  "name": "@madar/web",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare preview",
+    "cf:deploy": "opennextjs-cloudflare deploy",
+    "db:migrate:local": "wrangler d1 migrations apply madar-intelligence --local",
+    "db:migrate:remote": "wrangler d1 migrations apply madar-intelligence --remote",
+    "db:apply:bootstrap": "wrangler d1 execute madar-intelligence --file ../../.bootstrap.sql"
+  },
+  "dependencies": {
+    "@madar/core": "*",
+    "@madar/db": "*",
+    "next": "^15.3.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250109.0",
+    "@opennextjs/cloudflare": "^1.0.0",
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tailwindcss": "^4.1.0",
+    "wrangler": "^4.0.0"
+  }
+}

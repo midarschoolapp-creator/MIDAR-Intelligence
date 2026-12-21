@@ -1,0 +1,26 @@
+{
+  "name": "madar-intelligence",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Madar Intelligence — منظومة ذكاء أعمال واكتشاف تجاري",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @madar/web",
+    "build": "npm run build -w @madar/web",
+    "typecheck": "npm run typecheck -w @madar/core && npm run typecheck -w @madar/db && npm run typecheck -w @madar/sources && npm run typecheck -w @madar/agents && npm run typecheck -w @madar/web",
+    "test": "tsx --test packages/core/src/rbac.test.ts packages/core/src/crypto.test.ts",
+    "db:generate": "npm run db:generate -w @madar/db",
+    "user:create": "tsx scripts/create-user.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

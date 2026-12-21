@@ -1,0 +1,493 @@
+/**
+ * مخطط قاعدة البيانات — Madar Intelligence (Cloudflare D1 / SQLite)
+ * قاعدة مستقلة تمامًا عن مدار School، وكل شيء داخل Cloudflare (بدون خدمات خارجية).
+ *
+ * المبادئ:
+ * - كل جدول تشغيلي مرتبط بـ tenant_id (تعدد مساحات العمل).
+ * - كل معلومة عن مؤسسة تُخزَّن كادعاء (assertion) له مصدر وثقة وتاريخ تحقق.
+ * - السجلات المهمة تُعطَّل ولا تُحذف؛ التغييرات تُسجَّل في audit_log.
+ *
+ * ملاحظات SQLite/D1:
+ * - المعرّفات نصية (UUID) تُولَّد في التطبيق.
+ * - التواريخ أعداد صحيحة (مللي ثانية منذ epoch) عبر mode: 'timestamp_ms'.
+ * - القيم المقيّدة (الأدوار والحالات) أعمدة نصية مع قائمة enum في Drizzle.
+ */
+
+import { sql } from 'drizzle-orm';
+import {
+  sqliteTable,
+  text,
+  integer,
+  real,
+  index,
+  uniqueIndex,
+  primaryKey,
+} from 'drizzle-orm/sqlite-core';
+
+const id = () =>
+  text('id')
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID());
+
+const createdAt = () =>
+  integer('created_at', { mode: 'timestamp_ms' })
+    .notNull()
+    .default(sql`(unixepoch() * 1000)`);
+
+// ---------------------------------------------------------------------------
+// القيم المقيّدة (Enums)
+// ---------------------------------------------------------------------------
+
+export const ROLES_DB = ['owner', 'admin', 'analyst', 'sales', 'viewer'] as const;
+export const ORG_TYPES_DB = [
+  'school',
+  'university',
+  'institute',
+  'training_center',
+  'language_center',
+  'quran_center',
+  'nursery',
+  'academy',
+  'other',
+] as const;
+export const SOURCE_KINDS_DB = ['api', 'public_html', 'manual_import', 'official_file'] as const;
+export const ASSERTION_KINDS_DB = ['fact', 'inference'] as const;
+export const ASSERTION_STATUSES_DB = ['verified', 'unverified', 'conflict', 'needs_review'] as const;
+export const CONTACT_CHANNELS_DB = ['phone', 'email', 'website', 'social'] as const;
+export const LEAD_STAGES_DB = ['new', 'qualified', 'contacted', 'meeting', 'proposal', 'won', 'lost'] as const;
+export const ACTIVITY_TYPES_DB = ['call', 'message', 'email', 'meeting', 'note'] as const;
+export const APPROVAL_STATUSES_DB = ['pending', 'approved', 'rejected'] as const;
+export const JOB_STATUSES_DB = ['queued', 'running', 'succeeded', 'failed', 'cancelled'] as const;
+export const RUN_STATUSES_DB = ['running', 'succeeded', 'failed'] as const;
+export const ACTOR_TYPES_DB = ['user', 'agent', 'system'] as const;
+
+// ---------------------------------------------------------------------------
+// المساحات والقطاعات والأسواق
+// ---------------------------------------------------------------------------
+
+export const tenants = sqliteTable('tenants', {
+  id: id(),
+  name: text('name').notNull(),
+  slug: text('slug').notNull().unique(),
+  sectorKey: text('sector_key').notNull().default('education'),
+  createdAt: createdAt(),
+});
+
+export const sectors = sqliteTable('sectors', {
+  key: text('key').primaryKey(),
+  nameAr: text('name_ar').notNull(),
+  description: text('description'),
+  /** إعدادات القطاع: أنواع المؤسسات، سماتها، مصادرها، أوزان الاحتياج */
+  config: text('config', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: createdAt(),
+});
+
+export const markets = sqliteTable(
+  'markets',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    sectorKey: text('sector_key')
+      .notNull()
+      .references(() => sectors.key),
+    country: text('country').notNull().default('YE'),
+    governorate: text('governorate'),
+    district: text('district'),
+    name: text('name').notNull(),
+    parentId: text('parent_id'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('markets_tenant_idx').on(t.tenantId, t.governorate, t.district)],
+);
+
+// ---------------------------------------------------------------------------
+// المستخدمون والصلاحيات
+// ---------------------------------------------------------------------------
+
+export const users = sqliteTable('users', {
+  id: id(),
+  email: text('email').notNull().unique(),
+  name: text('name').notNull(),
+  passwordHash: text('password_hash').notNull(),
+  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+  createdAt: createdAt(),
+});
+
+/** عضوية المستخدم في مساحة عمل مع دور محدد. */
+export const memberships = sqliteTable(
+  'memberships',
+  {
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role', { enum: ROLES_DB }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.userId] }), index('memberships_user_idx').on(t.userId)],
+);
+
+// ---------------------------------------------------------------------------
+// المصادر والمؤسسات والأدلة
+// ---------------------------------------------------------------------------
+
+export const sources = sqliteTable(
+  'sources',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    adapterId: text('adapter_id').notNull(),
+    name: text('name').notNull(),
+    url: text('url'),
+    kind: text('kind', { enum: SOURCE_KINDS_DB }).notNull(),
+    termsUrl: text('terms_url'),
+    notes: text('notes'),
+    lastFetchedAt: integer('last_fetched_at', { mode: 'timestamp_ms' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('sources_tenant_idx').on(t.tenantId)],
+);
+
+export const organizations = sqliteTable(
+  'organizations',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    sectorKey: text('sector_key')
+      .notNull()
+      .references(() => sectors.key),
+    marketId: text('market_id').references(() => markets.id, { onDelete: 'set null' }),
+    name: text('name').notNull(),
+    nameNormalized: text('name_normalized').notNull(),
+    type: text('type', { enum: ORG_TYPES_DB }).notNull().default('other'),
+    status: text('status').notNull().default('active'),
+    website: text('website'),
+    description: text('description'),
+    /** 1 للسجلات التجريبية فقط. لا تُعرض على أنها بيانات حقيقية. */
+    isSample: integer('is_sample', { mode: 'boolean' }).notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [
+    index('organizations_tenant_idx').on(t.tenantId, t.sectorKey),
+    index('organizations_name_idx').on(t.tenantId, t.nameNormalized),
+  ],
+);
+
+export const orgLocations = sqliteTable(
+  'org_locations',
+  {
+    id: id(),
+    orgId: text('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    address: text('address'),
+    governorate: text('governorate'),
+    district: text('district'),
+    latitude: real('latitude'),
+    longitude: real('longitude'),
+    sourceId: text('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('org_locations_org_idx').on(t.orgId)],
+);
+
+/** قنوات التواصل العامة المنشورة فقط. لا بيانات شخصية خاصة. */
+export const contacts = sqliteTable(
+  'contacts',
+  {
+    id: id(),
+    orgId: text('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    channel: text('channel', { enum: CONTACT_CHANNELS_DB }).notNull(),
+    value: text('value').notNull(),
+    label: text('label'),
+    isPublic: integer('is_public', { mode: 'boolean' }).notNull().default(true),
+    sourceId: text('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    confidence: integer('confidence'),
+    verifiedAt: integer('verified_at', { mode: 'timestamp_ms' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('contacts_org_idx').on(t.orgId),
+    uniqueIndex('contacts_org_channel_value_idx').on(t.orgId, t.channel, t.value),
+  ],
+);
+
+export const assertions = sqliteTable(
+  'assertions',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    orgId: text('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    field: text('field').notNull(),
+    value: text('value').notNull(),
+    sourceId: text('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    kind: text('kind', { enum: ASSERTION_KINDS_DB }).notNull().default('fact'),
+    /** 0-100. الاستنتاج لا يُعرض كحقيقة حتى لو كانت الثقة عالية. */
+    confidence: integer('confidence').notNull().default(0),
+    status: text('status', { enum: ASSERTION_STATUSES_DB }).notNull().default('unverified'),
+    verifiedAt: integer('verified_at', { mode: 'timestamp_ms' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('assertions_org_field_idx').on(t.orgId, t.field), index('assertions_tenant_idx').on(t.tenantId)],
+);
+
+// ---------------------------------------------------------------------------
+// المنافسون والفرص والتقييم
+// ---------------------------------------------------------------------------
+
+export const competitors = sqliteTable(
+  'competitors',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    sectorKey: text('sector_key').notNull(),
+    name: text('name').notNull(),
+    website: text('website'),
+    notes: text('notes'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('competitors_tenant_idx').on(t.tenantId, t.sectorKey)],
+);
+
+export const competitorProducts = sqliteTable(
+  'competitor_products',
+  {
+    id: id(),
+    competitorId: text('competitor_id')
+      .notNull()
+      .references(() => competitors.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    priceText: text('price_text'),
+    currency: text('currency'),
+    sourceId: text('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    publishedAt: integer('published_at', { mode: 'timestamp_ms' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('competitor_products_competitor_idx').on(t.competitorId)],
+);
+
+export const opportunities = sqliteTable(
+  'opportunities',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    orgId: text('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    description: text('description').notNull(),
+    confidence: integer('confidence').notNull().default(0),
+    isSample: integer('is_sample', { mode: 'boolean' }).notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index('opportunities_org_idx').on(t.orgId), index('opportunities_tenant_idx').on(t.tenantId)],
+);
+
+export const leadScores = sqliteTable(
+  'lead_scores',
+  {
+    id: id(),
+    orgId: text('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    score: integer('score').notNull(),
+    /** أسباب الدرجة، لتكون قابلة للتفسير */
+    reasons: text('reasons', { mode: 'json' })
+      .$type<Array<{ reason: string; weight: number }>>()
+      .notNull()
+      .default([]),
+    model: text('model'),
+    computedAt: integer('computed_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [index('lead_scores_org_idx').on(t.orgId, t.computedAt)],
+);
+
+// ---------------------------------------------------------------------------
+// المبيعات والمتابعة
+// ---------------------------------------------------------------------------
+
+export const leads = sqliteTable(
+  'leads',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    orgId: text('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    stage: text('stage', { enum: LEAD_STAGES_DB }).notNull().default('new'),
+    ownerUserId: text('owner_user_id').references(() => users.id, { onDelete: 'set null' }),
+    nextFollowUpAt: integer('next_follow_up_at', { mode: 'timestamp_ms' }),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [uniqueIndex('leads_tenant_org_idx').on(t.tenantId, t.orgId), index('leads_stage_idx').on(t.tenantId, t.stage)],
+);
+
+export const activities = sqliteTable(
+  'activities',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    leadId: text('lead_id')
+      .notNull()
+      .references(() => leads.id, { onDelete: 'cascade' }),
+    type: text('type', { enum: ACTIVITY_TYPES_DB }).notNull(),
+    summary: text('summary').notNull(),
+    outcome: text('outcome'),
+    occurredAt: integer('occurred_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+    createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('activities_lead_idx').on(t.leadId, t.occurredAt)],
+);
+
+// ---------------------------------------------------------------------------
+// الوكلاء والموافقات والتكاليف
+// ---------------------------------------------------------------------------
+
+export const jobs = sqliteTable(
+  'jobs',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    status: text('status', { enum: JOB_STATUSES_DB }).notNull().default('queued'),
+    payload: text('payload', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+    result: text('result', { mode: 'json' }).$type<Record<string, unknown> | null>(),
+    error: text('error'),
+    createdAt: createdAt(),
+    startedAt: integer('started_at', { mode: 'timestamp_ms' }),
+    finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
+  },
+  (t) => [index('jobs_tenant_status_idx').on(t.tenantId, t.status)],
+);
+
+export const agentRuns = sqliteTable(
+  'agent_runs',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    agentKey: text('agent_key').notNull(),
+    jobId: text('job_id').references(() => jobs.id, { onDelete: 'set null' }),
+    status: text('status', { enum: RUN_STATUSES_DB }).notNull().default('running'),
+    model: text('model'),
+    tokensIn: integer('tokens_in'),
+    tokensOut: integer('tokens_out'),
+    /** التكلفة بالدولار (عدد عشري) */
+    costUsd: real('cost_usd'),
+    startedAt: integer('started_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+    finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
+  },
+  (t) => [index('agent_runs_tenant_idx').on(t.tenantId, t.startedAt)],
+);
+
+/** أي إجراء خارجي حساس (إرسال رسالة، تصدير، شراء) يتطلب سجل موافقة. */
+export const approvals = sqliteTable(
+  'approvals',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    actionType: text('action_type').notNull(),
+    payload: text('payload', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+    requestedByAgent: text('requested_by_agent'),
+    status: text('status', { enum: APPROVAL_STATUSES_DB }).notNull().default('pending'),
+    decidedByUserId: text('decided_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    decidedAt: integer('decided_at', { mode: 'timestamp_ms' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('approvals_tenant_status_idx').on(t.tenantId, t.status)],
+);
+
+export const usageCosts = sqliteTable(
+  'usage_costs',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    model: text('model'),
+    tokensIn: integer('tokens_in').notNull().default(0),
+    tokensOut: integer('tokens_out').notNull().default(0),
+    costUsd: real('cost_usd').notNull().default(0),
+    refType: text('ref_type'),
+    refId: text('ref_id'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('usage_costs_tenant_idx').on(t.tenantId, t.createdAt)],
+);
+
+// ---------------------------------------------------------------------------
+// سجل التدقيق
+// ---------------------------------------------------------------------------
+
+export const auditLog = sqliteTable(
+  'audit_log',
+  {
+    id: id(),
+    tenantId: text('tenant_id').references(() => tenants.id, { onDelete: 'set null' }),
+    actorType: text('actor_type', { enum: ACTOR_TYPES_DB }).notNull(),
+    actorId: text('actor_id'),
+    action: text('action').notNull(),
+    entityType: text('entity_type'),
+    entityId: text('entity_id'),
+    before: text('before', { mode: 'json' }).$type<Record<string, unknown> | null>(),
+    after: text('after', { mode: 'json' }).$type<Record<string, unknown> | null>(),
+    reason: text('reason'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('audit_log_tenant_idx').on(t.tenantId, t.createdAt)],
+);
+
+// ---------------------------------------------------------------------------
+// أنواع الاستخدام (للتصدير)
+// ---------------------------------------------------------------------------
+
+export type Tenant = typeof tenants.$inferSelect;
+export type User = typeof users.$inferSelect;
+export type Membership = typeof memberships.$inferSelect;
+export type Organization = typeof organizations.$inferSelect;
+export type Assertion = typeof assertions.$inferSelect;
+export type Lead = typeof leads.$inferSelect;
+export type Approval = typeof approvals.$inferSelect;
+export type Job = typeof jobs.$inferSelect;
+export type AgentRun = typeof agentRuns.$inferSelect;

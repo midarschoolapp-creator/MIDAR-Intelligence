@@ -1,0 +1,102 @@
+# Madar Intelligence
+
+منظومة ذكاء أعمال واكتشاف تجاري مدعومة بالذكاء الاصطناعي. أول تطبيق عملي لها: السوق التعليمي في اليمن، وأول عميل: مدار School.
+
+> الحالة: **المرحلة الثانية مكتملة** (الهيكل + قاعدة البيانات + الصلاحيات). كل شيء داخل **Cloudflare** (Workers + D1) بدون Neon أو أي مزود قاعدة بيانات خارجي. لم تُفعَّل أي خدمة مدفوعة، ولم تُنشأ أي موارد سحابية.
+
+## المستندات
+
+| الملف | المحتوى |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | دراسة المعمارية والقرارات التقنية ونموذج البيانات والأمان |
+| [docs/execution-plan.md](docs/execution-plan.md) | خطة التنفيذ التفصيلية على 8 مراحل ومعايير القبول |
+| [docs/sources-matrix.md](docs/sources-matrix.md) | مصفوفة أولية لمصادر المؤسسات التعليمية في اليمن (آلي مقابل يدوي) |
+
+## هيكل المشروع
+
+```
+madar-intelligence/
+├─ apps/
+│  └─ web/                     واجهة Next.js 15 (عربية RTL) تعمل على Cloudflare Workers
+│     ├─ wrangler.jsonc        إعداد Workers + ربط قاعدة D1 باسم DB
+│     ├─ open-next.config.ts   إعداد OpenNext للنشر على Cloudflare
+│     └─ src/
+│        ├─ app/
+│        │  ├─ login/          صفحة تسجيل الدخول
+│        │  ├─ dashboard/      لوحة محمية بالجلسة والصلاحيات
+│        │  └─ api/auth/       مسارا الدخول والخروج
+│        └─ lib/              الجلسة واتصال D1
+├─ packages/
+│  ├─ core/                    الأدوار والصلاحيات + تشفير كلمات المرور وتوقيع الجلسات
+│  ├─ db/                      مخطط Drizzle لـ SQLite/D1 + الترحيلات + سجل التدقيق
+│  ├─ sources/                 واجهة محولات المصادر (المرحلة 4)
+│  └─ agents/                  تعريفات الوكلاء (المرحلة 3)
+├─ scripts/create-user.ts      توليد SQL لإنشاء أول مساحة عمل ومالك
+├─ docs/
+├─ .env.example
+└─ package.json                npm workspaces
+```
+
+## ما الذي أُنجز في المرحلة الثانية
+
+- **هيكل مستقل:** monorepo بأربع حزم مستقلة، منفصل تمامًا عن مدار School، ومهيأ للنشر على Cloudflare Workers عبر OpenNext.
+- **قاعدة البيانات:** 21 جدولًا في **Cloudflare D1 (SQLite)** مع Drizzle ORM، وملف ترحيل SQL جاهز في `packages/db/migrations/`. تغطي: المساحات، القطاعات، الأسواق، المستخدمين والصلاحيات، المصادر، المؤسسات والمواقع وجهات الاتصال، الأدلة (Assertions) مع المصدر والثقة والتحقق، المنافسين والأسعار، الفرص، التقييم، خط المبيعات والأنشطة، المهام وتشغيلات الوكلاء، الموافقات، التكاليف، وسجل التدقيق.
+- **الصلاحيات:** 5 أدوار (مالك، مدير، محلل، مبيعات، مشاهد) × 14 صلاحية، مصدرها ملف واحد `packages/core/src/rbac.ts`، مع اختبارات.
+- **الدخول:** جلسة موقّعة (HMAC-SHA256) في كوكي httpOnly، وكلمات مرور PBKDF2-SHA256 (100 ألف تكرار). كل دخول يُسجَّل في `audit_log`.
+- **الواجهة:** صفحة دخول عربية RTL، ولوحة محمية تعرض الدور والصلاحيات وحالة المرحلة.
+
+## التشغيل المحلي
+
+```bash
+npm install
+cp .env.example apps/web/.dev.vars   # ثم عدّل AUTH_SECRET
+npm run dev                          # http://localhost:3000
+```
+
+> في التطوير المحلي يوفّر OpenNext ربط D1 المحلي عبر Wrangler. شغّل `npm run db:migrate:local -w @madar/web` مرة واحدة لتطبيق الترحيل على قاعدة D1 المحلية.
+
+## النشر على Cloudflare (عند الجاهزية)
+
+كل شيء داخل حساب Cloudflare واحد. لا نحتاج Neon ولا أي قاعدة خارجية.
+
+```bash
+# 1) تسجيل الدخول إلى Cloudflare
+npx wrangler login
+
+# 2) إنشاء قاعدة D1
+npx wrangler d1 create madar-intelligence
+#    انسخ database_id وضعه في apps/web/wrangler.jsonc مكان REPLACE_WITH_D1_DATABASE_ID
+
+# 3) تطبيق ترحيل قاعدة البيانات
+npm run db:migrate:remote -w @madar/web
+
+# 4) إعداد سر الجلسات
+cd apps/web && npx wrangler secret put AUTH_SECRET
+
+# 5) إنشاء أول مساحة عمل ومالك (من جذر المشروع)
+npm run user:create -- owner@example.com "كلمة-مرور-قوية" "مدار Intelligence"
+npm run db:apply:bootstrap -w @madar/web -- --remote
+
+# 6) بناء ونشر العامل
+npm run cf:deploy -w @madar/web
+```
+
+> ملف `.bootstrap.sql` يحتوي تجزئة كلمة المرور؛ لا ترفعه إلى المستودع (مستبعد في `.gitignore`).
+
+## الفحوص
+
+```bash
+npm run typecheck    # فحص الأنواع لكل الحزم
+npm test             # اختبارات الصلاحيات والتشفير والجلسات
+npm run build        # بناء واجهة Next.js
+npm run cf:build -w @madar/web   # بناء حزمة Cloudflare Workers
+```
+
+## المستودع
+
+- مستودع GitHub: `midarschoolapp-creator/MIDAR-Intelligence` (فارغ؛ الملفات هنا جاهزة للرفع).
+- لا يحتوي المشروع على أي بيانات حقيقية، ولا يتصل بأي مشروع أو قاعدة بيانات تابعة لمدار School.
+
+## الخطوة التالية
+
+المرحلة الثالثة: العقل المركزي وتنظيم الوكلاء (تبدأ بعد إنشاء قاعدة D1 واختبار الدخول فعليًا).
