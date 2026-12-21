@@ -1,14 +1,15 @@
 {
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "jsx": "preserve",
-    "allowJs": true,
-    "incremental": true,
-    "plugins": [{ "name": "next" }],
+  "compiler": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jox": true,
+    "strict": true,
     "paths": {
-      "@/*": ["./src/*"]
+      "@#amadar/db": ["../packages/db/src"]
     }
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules"]
+    "include": ["src", "next-env"],
+    "exclude": ["node_modules"]
 }
