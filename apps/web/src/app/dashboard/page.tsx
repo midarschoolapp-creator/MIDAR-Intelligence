@@ -89,14 +89,14 @@ export default async function DashboardPage({
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         {kpis.map((k) => (
-          <div key={k.label} className="rounded-2xl border border-line bg-white p-5 transition hover:-translate-y-0.5">
+          <div key={k.label} className="rounded-2xl border border-line bg-white p-4 transition hover:-translate-y-0.5 lg:p-5">
             <div className="text-xs text-ink-500">{k.label}</div>
-            <div className="mt-1 text-2xl font-bold text-navy-900">{k.value}</div>
+            <div className="mt-1 text-xl font-bold text-navy-900 sm:text-2xl">{k.value}</div>
             <div className="mt-1 text-[11px] leading-4 text-ink-500">{k.hint}</div>
             {k.href ? (
-              <a href={k.href} className="mt-2 inline-block text-xs font-semibold text-brand-700 hover:underline">
+              <a href={k.href} className="mt-1 inline-block py-1 text-xs font-semibold text-brand-700 hover:underline">
                 عرض ←
               </a>
             ) : null}
@@ -195,7 +195,7 @@ export default async function DashboardPage({
             <a
               key={href}
               href={href}
-              className="rounded-lg border border-brand-100 bg-brand-50 px-3 py-1.5 font-semibold text-brand-700 hover:bg-brand-100"
+              className="rounded-xl border border-brand-100 bg-brand-50 px-3.5 py-2 font-semibold text-brand-700 hover:bg-brand-100"
             >
               {label}
             </a>

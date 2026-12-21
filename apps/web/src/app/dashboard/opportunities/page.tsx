@@ -34,7 +34,33 @@ export default async function OpportunitiesPage() {
             لا توجد فرص مقترحة بعد. شغّل تحليل مؤسسة من صفحة «المؤسسات» أو من العقل المركزي («حلل …»).
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* بطاقات الجوال */}
+            <ul className="space-y-3 md:hidden">
+              {rows.map((o) => (
+                <li key={o.id} className="rounded-xl border border-line bg-surface p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <a href={`/dashboard/institutions/${o.orgId}`} className="font-semibold text-brand-700">
+                        {o.orgName}
+                      </a>
+                      {o.isSample ? (
+                        <span className="ms-2 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-800">تجريبي</span>
+                      ) : null}
+                    </div>
+                    <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
+                      {o.confidence}%
+                    </span>
+                  </div>
+                  <div className="mt-1 text-xs text-ink-500">
+                    {o.governorate ?? '—'} · {formatDate(o.createdAt)}
+                  </div>
+                  <p className="mt-2 text-[13px] leading-6 text-ink-700">{o.description}</p>
+                </li>
+              ))}
+            </ul>
+
+            <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[820px] text-right text-sm">
               <thead className="text-xs text-ink-500">
                 <tr className="border-b border-black/5">
@@ -68,7 +94,8 @@ export default async function OpportunitiesPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </section>
     </div>

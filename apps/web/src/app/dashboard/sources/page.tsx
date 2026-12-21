@@ -58,11 +58,11 @@ export default async function SourcesPage() {
         </p>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
         {statCards.map(([label, value, hint]) => (
-          <div key={label} className="rounded-2xl border border-black/5 bg-white p-5">
+          <div key={label} className="rounded-2xl border border-black/5 bg-white p-4 lg:p-5">
             <div className="text-xs text-ink-500">{label}</div>
-            <div className="mt-1 text-2xl font-bold text-ink-900">{value}</div>
+            <div className="mt-1 text-xl font-bold text-navy-900 sm:text-2xl">{value}</div>
             <div className="mt-1 text-[11px] leading-4 text-ink-500">{hint}</div>
           </div>
         ))}

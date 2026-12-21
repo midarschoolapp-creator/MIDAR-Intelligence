@@ -105,7 +105,7 @@ function LeadItem({ lead, activities, canWrite }: { lead: LeadCard; activities: 
             value={lead.stage}
             disabled={busy}
             onChange={(e) => void post('/api/leads', { orgId: lead.orgId, stage: e.target.value })}
-            className="w-full rounded-lg border border-black/10 bg-white px-2 py-1.5 text-xs text-ink-900 outline-none focus:border-brand-500"
+            className="w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-[13px] text-ink-900 outline-none focus:border-brand-500"
           >
             {STAGES.map((s) => (
               <option key={s.key} value={s.key}>
@@ -116,7 +116,7 @@ function LeadItem({ lead, activities, canWrite }: { lead: LeadCard; activities: 
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="w-full rounded-lg border border-brand-100 bg-brand-50 px-2 py-1.5 text-xs font-semibold text-brand-700"
+            className="w-full rounded-xl border border-brand-100 bg-brand-50 px-3 py-2 text-[13px] font-semibold text-brand-700"
           >
             {open ? 'إغلاق المتابعة' : 'إضافة متابعة'}
           </button>
@@ -140,13 +140,13 @@ function LeadItem({ lead, activities, canWrite }: { lead: LeadCard; activities: 
                   setOpen(false);
                 }
               }}
-              className="space-y-1.5 rounded-lg border border-black/5 bg-surface p-2"
+              className="space-y-2 rounded-xl border border-line bg-surface p-3"
             >
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value)}
                 aria-label="نوع المتابعة"
-                className="w-full rounded border border-black/10 bg-white px-2 py-1 text-xs"
+                className="w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-[13px]"
               >
                 {ACTIVITY_TYPES.map((t) => (
                   <option key={t.key} value={t.key}>
@@ -160,19 +160,19 @@ function LeadItem({ lead, activities, canWrite }: { lead: LeadCard; activities: 
                 rows={2}
                 maxLength={600}
                 placeholder="ملخص المتابعة…"
-                className="w-full rounded border border-black/10 bg-white px-2 py-1 text-xs"
+                className="w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-[13px]"
               />
               <input
                 type="date"
                 value={followUp}
                 onChange={(e) => setFollowUp(e.target.value)}
                 aria-label="موعد المتابعة التالية"
-                className="w-full rounded border border-black/10 bg-white px-2 py-1 text-xs"
+                className="w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-[13px]"
               />
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full rounded bg-brand-600 px-2 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                className="w-full rounded-xl bg-brand-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {busy ? 'جارٍ الحفظ…' : 'حفظ المتابعة'}
               </button>

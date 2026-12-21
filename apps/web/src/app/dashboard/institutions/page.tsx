@@ -132,7 +132,55 @@ export default async function InstitutionsPage({
             لا توجد مؤسسات مطابقة. جرّب مسح الفلتر، أو اجمع بيانات من صفحة «مصادر البيانات».
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* بطاقات الجوال */}
+            <ul className="space-y-3 md:hidden">
+              {rows.map((o) => (
+                <li key={o.id} className="rounded-xl border border-line bg-surface p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <a href={`/dashboard/institutions/${o.id}`} className="font-semibold leading-6 text-brand-700">
+                      {o.name}
+                    </a>
+                    {o.score === null ? (
+                      <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] text-ink-500">لم يُحلَّل</span>
+                    ) : (
+                      <span className={`shrink-0 text-sm font-bold ${scoreBadge(o.score)}`}>{o.score}/100</span>
+                    )}
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-500">
+                    <span>{ORG_TYPE_LABELS[o.type as keyof typeof ORG_TYPE_LABELS] ?? o.type}</span>
+                    <span>·</span>
+                    <span>{o.governorate ?? '—'}</span>
+                    {o.district ? (
+                      <>
+                        <span>·</span>
+                        <span>{o.district}</span>
+                      </>
+                    ) : null}
+                    {o.isSample ? (
+                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-800">بيانات تجريبية</span>
+                    ) : null}
+                    {o.conflictCount > 0 ? (
+                      <span className="rounded bg-red-50 px-1.5 py-0.5 text-[11px] text-red-700">{o.conflictCount} تعارض</span>
+                    ) : null}
+                  </div>
+                  <div className="mt-1.5 text-xs text-ink-700">
+                    قنوات التواصل: {o.contactsCount} · أدلة موثّقة: {o.verifiedCount}
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <a
+                      href={`/dashboard/institutions/${o.id}`}
+                      className="flex-1 rounded-xl border border-line bg-white px-3 py-2 text-center text-sm font-medium text-ink-700"
+                    >
+                      فتح الملف
+                    </a>
+                    {canWrite && o.score === null ? <AnalysisButton orgId={o.id} label="تحليل" compact /> : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[820px] text-right text-sm">
               <thead className="text-xs text-ink-500">
                 <tr className="border-b border-black/5">
@@ -194,7 +242,8 @@ export default async function InstitutionsPage({
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
         <p className="mt-4 text-xs text-ink-500">
           الدرجة استنتاج آلي من قواعد معلنة (madar-fit-v1) يعتمد على البيانات المتاحة فقط، وليس حكمًا على جودة

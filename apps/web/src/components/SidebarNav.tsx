@@ -41,7 +41,7 @@ export function SidebarNav({ items }: { items: NavItem[] }) {
 export function MobileNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname() ?? '';
   return (
-    <nav className="flex gap-1.5 overflow-x-auto px-3 py-2 text-xs" aria-label="أقسام لوحة القيادة">
+    <nav className="no-scrollbar flex gap-2 overflow-x-auto px-3 py-2.5 text-[13px]" aria-label="أقسام لوحة القيادة">
       {items.map((item) => {
         const active = isActive(pathname, item.href);
         return (
@@ -51,8 +51,8 @@ export function MobileNav({ items }: { items: NavItem[] }) {
             aria-current={active ? 'page' : undefined}
             className={
               active
-                ? 'shrink-0 rounded-full bg-brand-600 px-3 py-1.5 font-semibold text-white'
-                : 'shrink-0 rounded-full border border-line bg-white px-3 py-1.5 text-ink-700'
+                ? 'shrink-0 rounded-full bg-brand-600 px-4 py-2 font-semibold text-white'
+                : 'shrink-0 rounded-full border border-line bg-white px-4 py-2 text-ink-700'
             }
           >
             {item.label}

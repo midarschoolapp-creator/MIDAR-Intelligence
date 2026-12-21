@@ -59,7 +59,29 @@ export default async function AgentsPage() {
         {data.runs.length === 0 ? (
           <p className="mt-3 text-sm text-ink-500">لا توجد تشغيلات.</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <>
+            {/* بطاقات الجوال */}
+            <ul className="mt-3 space-y-2 md:hidden">
+              {data.runs.map((r) => (
+                <li key={r.id} className="rounded-xl border border-line bg-surface p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-ink-900">{AGENT_LABELS[r.agentKey] ?? r.agentKey}</span>
+                    <span className={r.status === 'succeeded' ? 'text-brand-700' : r.status === 'failed' ? 'text-red-700' : 'text-ink-500'}>
+                      {r.status === 'succeeded' ? 'نجح' : r.status === 'failed' ? 'فشل' : 'قيد التشغيل'}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-ink-500">
+                    <span>
+                      النموذج: <span dir="ltr" className="font-mono text-[11px] text-ink-700">{r.model ?? '—'}</span>
+                    </span>
+                    <span>التكلفة: {Number(r.costUsd ?? 0).toFixed(2)}$</span>
+                  </div>
+                  <div className="mt-1 text-ink-500">البداية: {formatDate(r.startedAt)}</div>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-3 hidden overflow-x-auto md:block">
             <table className="w-full min-w-[680px] text-right text-xs">
               <thead className="text-ink-500">
                 <tr className="border-b border-black/5">
@@ -96,7 +118,8 @@ export default async function AgentsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </section>
 
@@ -107,7 +130,19 @@ export default async function AgentsPage() {
             لا توجد مهام مجدولة مسجلة. تشغيلات المصادر مسجلة في صفحة «مصادر البيانات»، وتشغيلات الوكلاء أعلاه.
           </p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <>
+            <ul className="mt-3 space-y-2 md:hidden">
+              {data.jobs.map((j) => (
+                <li key={j.id} className="rounded-xl border border-line bg-surface p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span dir="ltr" className="font-mono text-[11px] text-ink-700">{j.kind}</span>
+                    <span className="text-ink-700">{j.status}</span>
+                  </div>
+                  <div className="mt-1 text-ink-500">أُنشئت: {formatDate(j.createdAt)}</div>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3 hidden overflow-x-auto md:block">
             <table className="w-full min-w-[600px] text-right text-xs">
               <thead className="text-ink-500">
                 <tr className="border-b border-black/5">
@@ -130,7 +165,8 @@ export default async function AgentsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </section>
     </div>

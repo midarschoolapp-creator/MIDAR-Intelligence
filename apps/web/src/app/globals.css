@@ -105,6 +105,38 @@ textarea {
   border-radius: 12px;
 }
 
+.no-scrollbar {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* تحسينات الجوال: خطوط أوضح، حشوة أقل للبطاقات، وأشرطة تمرير رقيقة للجداول */
+@media (max-width: 767px) {
+  .text-\[10px\] {
+    font-size: 11px !important;
+    line-height: 1.5 !important;
+  }
+  .text-\[11px\] {
+    font-size: 12px !important;
+    line-height: 1.55 !important;
+  }
+  .overflow-x-auto:not(.no-scrollbar) {
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  main .p-6 {
+    padding: 1rem;
+  }
+  main .p-5 {
+    padding: 1rem;
+  }
+}
+
 /* خلفية كحلية لشريط الهوية */
 .midar-navy {
   background:

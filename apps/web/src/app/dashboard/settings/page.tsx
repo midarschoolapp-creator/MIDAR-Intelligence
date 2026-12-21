@@ -22,16 +22,16 @@ export default async function SettingsPage() {
         </p>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         {[
           ['تكلفة اليوم', `${data.todayUsd.toFixed(2)}$`, `${data.todayCalls} عملية مسجلة اليوم`],
           ['الحد اليومي', `${budget}$`, 'BRAIN_DAILY_BUDGET_USD (متغير العامل)'],
           ['المؤسسات', data.orgs, `المستخدمون في المساحة: ${data.users}`],
           ['المصادر والموافقات', `${data.sources} / ${data.approvals}`, 'مصادر مسجلة / طلبات موافقة'],
         ].map(([label, value, hint]) => (
-          <div key={String(label)} className="rounded-2xl border border-black/5 bg-white p-5">
+          <div key={String(label)} className="rounded-2xl border border-black/5 bg-white p-4 lg:p-5">
             <div className="text-xs text-ink-500">{label}</div>
-            <div className="mt-1 text-2xl font-bold text-ink-900">{value}</div>
+            <div className="mt-1 text-xl font-bold text-navy-900 sm:text-2xl">{value}</div>
             <div className="mt-1 text-[11px] leading-4 text-ink-500">{hint}</div>
           </div>
         ))}

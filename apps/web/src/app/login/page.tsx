@@ -65,8 +65,12 @@ export default async function LoginPage({
 
           {/* نموذج الدخول */}
           <section className="p-8 sm:p-10">
-            <div className="mb-7 md:hidden">
-              <MidarMark size={48} className="rounded-2xl" />
+            <div className="mb-7 flex items-center gap-3 md:hidden">
+              <MidarMark size={46} className="shrink-0 rounded-2xl" />
+              <div>
+                <div className="text-base font-bold leading-tight text-navy-900">Madar Intelligence</div>
+                <div className="text-xs text-ink-500">منظومة ذكاء أعمال من مدار SCHOOL</div>
+              </div>
             </div>
             <div className="mb-1 text-xs font-semibold text-brand-600">تسجيل الدخول</div>
             <h1 className="text-2xl font-bold text-navy-900">مرحبًا بك في Madar Intelligence</h1>

@@ -61,7 +61,7 @@ function ProductForm({ competitorId, sources }: { competitorId: string; sources:
   }
 
   return (
-    <form onSubmit={submit} className="mt-3 space-y-2 rounded-lg border border-black/5 bg-surface p-3">
+    <form onSubmit={submit} className="mt-3 space-y-2 rounded-xl border border-line bg-surface p-3">
       <div className="text-xs font-semibold text-ink-700">إضافة منتج/سعر منشور</div>
       <div className="grid gap-2 sm:grid-cols-4">
         <input
@@ -69,27 +69,27 @@ function ProductForm({ competitorId, sources }: { competitorId: string; sources:
           onChange={(e) => setName(e.target.value)}
           placeholder="اسم المنتج/الخدمة"
           aria-label="اسم المنتج"
-          className="rounded border border-black/10 bg-white px-2 py-1.5 text-xs"
+          className="rounded-xl border border-black/10 bg-white px-3 py-2 text-[13px]"
         />
         <input
           value={priceText}
           onChange={(e) => setPriceText(e.target.value)}
           placeholder="السعر المنشور (نص)"
           aria-label="السعر"
-          className="rounded border border-black/10 bg-white px-2 py-1.5 text-xs"
+          className="rounded-xl border border-black/10 bg-white px-3 py-2 text-[13px]"
         />
         <input
           value={currency}
           onChange={(e) => setCurrency(e.target.value)}
           placeholder="العملة"
           aria-label="العملة"
-          className="rounded border border-black/10 bg-white px-2 py-1.5 text-xs"
+          className="rounded-xl border border-black/10 bg-white px-3 py-2 text-[13px]"
         />
         <select
           value={sourceId}
           onChange={(e) => setSourceId(e.target.value)}
           aria-label="المصدر"
-          className="rounded border border-black/10 bg-white px-2 py-1.5 text-xs"
+          className="rounded-xl border border-black/10 bg-white px-3 py-2 text-[13px]"
         >
           <option value="">بلا مصدر</option>
           {sources.map((s) => (
@@ -102,7 +102,7 @@ function ProductForm({ competitorId, sources }: { competitorId: string; sources:
       <button
         type="submit"
         disabled={busy || !name.trim()}
-        className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+        className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
       >
         {busy ? 'جارٍ الإضافة…' : 'إضافة المنتج'}
       </button>

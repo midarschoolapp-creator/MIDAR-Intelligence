@@ -241,7 +241,30 @@ export default async function InstitutionPage({ params }: { params: Promise<{ id
           كل حقيقة هنا لها مصدر وتاريخ جلب. «موثّق» يعني أن مصدرين مستقلين اتفقا على القيمة.
         </p>
         {detail.facts.length > 0 ? (
-          <div className="mt-3 overflow-x-auto">
+          <>
+            {/* بطاقات الجوال */}
+            <ul className="mt-3 space-y-2 md:hidden">
+              {detail.facts.map((f) => (
+                <li key={f.id} className="rounded-xl border border-line bg-surface p-3 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-ink-500">{fieldLabel(f.field)}</span>
+                    <span className={`shrink-0 rounded px-2 py-0.5 text-[11px] ${STATUS_STYLES[f.status] ?? 'bg-black/5 text-ink-700'}`}>
+                      {STATUS_LABELS[f.status] ?? f.status}
+                    </span>
+                  </div>
+                  <div className="mt-1 break-words text-sm font-medium text-ink-900" dir={f.field === 'website' ? 'ltr' : undefined}>
+                    {VALUE_LABELS[f.field]?.[f.value] ?? f.value}
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-500">
+                    <span>الثقة: {f.confidence}%</span>
+                    <span>المصدر: {f.sourceName ?? '—'}</span>
+                    <span>{formatDate(f.verifiedAt ?? f.createdAt)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-3 hidden overflow-x-auto md:block">
             <table className="w-full min-w-[720px] text-right text-xs">
               <thead className="text-ink-500">
                 <tr className="border-b border-black/5">
@@ -272,7 +295,8 @@ export default async function InstitutionPage({ params }: { params: Promise<{ id
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         ) : (
           <p className="mt-3 text-sm text-ink-500">لا توجد حقائق مسجلة لهذه المؤسسة.</p>
         )}

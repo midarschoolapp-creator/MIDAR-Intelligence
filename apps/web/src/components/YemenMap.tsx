@@ -185,7 +185,7 @@ export default function YemenMap({ counts }: { counts: Record<string, number> })
           )}
         </div>
 
-        <div className="mt-3 max-h-64 flex-1 space-y-1 overflow-y-auto pe-1" role="list" aria-label="المحافظات حسب عدد المؤسسات">
+        <div className="mt-3 flex-1 space-y-1 pe-1 lg:max-h-64 lg:overflow-y-auto" role="list" aria-label="المحافظات حسب عدد المؤسسات">
           {list.map((g) => {
             const isActive = activeId === g.id;
             const isSelected = selected === g.id;
@@ -197,7 +197,7 @@ export default function YemenMap({ counts }: { counts: Record<string, number> })
                 onClick={() => setSelected((s) => (s === g.id ? null : g.id))}
                 onMouseEnter={() => setHovered(g.id)}
                 onMouseLeave={() => setHovered((h) => (h === g.id ? null : h))}
-                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-xs transition ${
+                className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-[13px] transition ${
                   isActive || isSelected ? 'bg-brand-50 text-brand-700' : 'text-ink-700 hover:bg-black/5'
                 }`}
               >

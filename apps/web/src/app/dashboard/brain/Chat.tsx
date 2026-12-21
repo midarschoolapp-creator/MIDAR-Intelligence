@@ -109,7 +109,7 @@ export default function Chat({
             type="button"
             disabled={sending}
             onClick={() => send(s)}
-            className="rounded-full border border-brand-100 bg-brand-50 px-3 py-1.5 text-xs text-brand-700 transition hover:bg-brand-100 disabled:opacity-50"
+            className="rounded-full border border-brand-100 bg-brand-50 px-4 py-2 text-[13px] text-brand-700 transition hover:bg-brand-100ion hover:bg-brand-100 disabled:opacity-50"
           >
             {s}
           </button>

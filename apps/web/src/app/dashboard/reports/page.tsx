@@ -54,11 +54,11 @@ export default async function ReportsPage() {
         أرقام تواصل. المؤسسات غير المسجلة في هذه المصادر لا نعرف بوجودها، ولا ندّعي تغطية كاملة.
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         {cards.map(([label, value, hint]) => (
-          <div key={label} className="rounded-2xl border border-black/5 bg-white p-5">
+          <div key={label} className="rounded-2xl border border-black/5 bg-white p-4 lg:p-5">
             <div className="text-xs text-ink-500">{label}</div>
-            <div className="mt-1 text-2xl font-bold text-ink-900">{value}</div>
+            <div className="mt-1 text-xl font-bold text-navy-900 sm:text-2xl">{value}</div>
             <div className="mt-1 text-[11px] text-ink-500">{hint}</div>
           </div>
         ))}
