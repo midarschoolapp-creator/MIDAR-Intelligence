@@ -83,6 +83,18 @@ npm run cf:deploy -w @madar/web
 
 > ملف `.bootstrap.sql` يحتوي تجزئة كلمة المرور؛ لا ترفعه إلى المستودع (مستبعد في `.gitignore`).
 
+### الربط بـ Cloudflare Workers Builds (نشر تلقائي من GitHub)
+
+1. أنشئ قاعدة D1 باسم `madar-intelligence` من لوحة Cloudflare، وضع `database_id` في `apps/web/wrangler.jsonc` مكان `REPLACE_WITH_D1_DATABASE_ID`.
+2. من **Workers & Pages** اختر **Create** ثم **Workers** ثم **Import a repository**، واختر مستودع `MIDAR-Intelligence` (يتطلب السماح لتطبيق Cloudflare على GitHub بالوصول إلى المستودع).
+3. الإعدادات:
+   - Production branch: `main`
+   - Root directory: `apps/web`
+   - Build command: `cd ../.. && npm ci && npm run cf:build -w @madar/web`
+   - Deploy command: `cd ../.. && npm run cf:deploy -w @madar/web`
+4. في إعدادات العامل أضف المتغير السري `AUTH_SECRET` (قيمة عشوائية طويلة).
+5. بعد أول نشر طبّق الترحيلات مرة واحدة: `npm run db:migrate:remote -w @madar/web` (أو من طرفية D1 في اللوحة)، ثم أنشئ حساب المالك.
+
 ## الفحوص
 
 ```bash
