@@ -91,6 +91,10 @@ madar-intelligence/
 - **التقارير (`/dashboard/reports`)، الوكلاء والمهام (`/dashboard/agents`)، الإعدادات والتكاليف (`/dashboard/settings`):** حالة البيانات والتغطية، تشغيلات الوكلاء، والتكاليف والحد اليومي.
 - **قائمة جوال أفقية** للتنقل بين الأقسام على الشاشات الصغيرة.
 
+## الهوية البصرية
+
+الواجهة تتبع هوية **مدار SCHOOL** الرسمية (midarschool.com): ألوان التيل `#0B7A75` والكحلي `#16244A` والذهبي `#F0A53A`، خلفية `#FAF9F5`، خط IBM Plex Sans Arabic مستضاف محليًا (`apps/web/public/fonts`)، وعلامة مدار الرسمية في `apps/web/src/components/MidarMark.tsx` و`apps/web/src/app/icon.svg` + `favicon.ico`. نظام الألوان معرّف في `apps/web/src/app/globals.css`.
+
 ## التشغيل المحلي
 
 ```bash

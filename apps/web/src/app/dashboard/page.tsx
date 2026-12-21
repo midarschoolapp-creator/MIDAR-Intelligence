@@ -74,19 +74,26 @@ export default async function DashboardPage({
         </p>
       ) : null}
 
-      <section>
-        <h1 className="text-2xl font-bold text-ink-900">لوحة القيادة</h1>
-        <p className="mt-2 text-sm text-ink-500">
-          مرحبًا {ROLE_LABELS[session.role]}. هذه نظرة على بيانات مساحة العمل الحقيقية؛ الأرقام تعكس ما هو مسجل في
-          قاعدة البيانات فقط ولا تتضمن تقديرات.
-        </p>
+      <section className="midar-navy relative overflow-hidden rounded-3xl px-6 py-7 text-white sm:px-8">
+        <div className="absolute -start-10 -top-16 h-44 w-44 rounded-full bg-brand-500/20 blur-2xl" aria-hidden />
+        <div className="relative">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] text-brand-200">
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-gold-400" />
+            Madar Intelligence — من مدار SCHOOL
+          </div>
+          <h1 className="mt-3 text-2xl font-bold sm:text-3xl">لوحة القيادة</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-7 text-white/75">
+            مرحبًا {ROLE_LABELS[session.role]}. هذه نظرة على بيانات مساحة العمل الحقيقية؛ الأرقام تعكس ما هو مسجل في
+            قاعدة البيانات فقط ولا تتضمن تقديرات.
+          </p>
+        </div>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {kpis.map((k) => (
-          <div key={k.label} className="rounded-2xl border border-black/5 bg-white p-5">
+          <div key={k.label} className="rounded-2xl border border-line bg-white p-5 transition hover:-translate-y-0.5">
             <div className="text-xs text-ink-500">{k.label}</div>
-            <div className="mt-1 text-2xl font-bold text-ink-900">{k.value}</div>
+            <div className="mt-1 text-2xl font-bold text-navy-900">{k.value}</div>
             <div className="mt-1 text-[11px] leading-4 text-ink-500">{k.hint}</div>
             {k.href ? (
               <a href={k.href} className="mt-2 inline-block text-xs font-semibold text-brand-700 hover:underline">
@@ -99,7 +106,7 @@ export default async function DashboardPage({
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-black/5 bg-white p-6">
-          <h2 className="text-lg font-bold text-ink-900">خط المبيعات</h2>
+          <h2 className="text-lg font-bold text-navy-900">خط المبيعات</h2>
           <p className="mt-1 text-xs text-ink-500">توزيع العملاء المحتملين على المراحل.</p>
           {leadsTotal === 0 ? (
             <p className="mt-4 text-sm text-ink-500">لا يوجد عملاء في الخط بعد. أضف مؤسسة من صفحة العملاء المحتملين.</p>

@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { YEMEN_MAP_VIEWBOX, YEMEN_REGIONS } from '@/lib/yemen-map';
 
-const FILLS = ['#eef2f1', '#cdebdf', '#8fd6bd', '#3fae88', '#166a52'] as const;
+const FILLS = ['#f3f1ea', '#c9e7e5', '#9fcfcb', '#12a39b', '#0b7a75'] as const;
 const FILL_LABELS = ['بلا مؤسسات', 'أقل', 'متوسط', 'مرتفع', 'الأعلى'];
 
 /** إزاحة تسمية (الاسم + العدد) عن مركز المحافظة لتفادي التراكب. */
@@ -45,7 +45,7 @@ export default function YemenMap({ counts }: { counts: Record<string, number> })
   return (
     <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
       <div>
-        <div className="relative overflow-hidden rounded-xl border border-black/5 bg-[#f7faf9]">
+        <div className="relative overflow-hidden rounded-xl border border-line bg-[#f6f8f7]">
           <svg
             viewBox={YEMEN_MAP_VIEWBOX}
             className="h-auto max-h-[520px] w-full"
@@ -63,7 +63,7 @@ export default function YemenMap({ counts }: { counts: Record<string, number> })
                     key={r.id}
                     d={r.d}
                     fill={FILLS[b]}
-                    stroke={isActive ? '#0b3d2c' : isSelected ? '#166a52' : '#ffffff'}
+                    stroke={isActive ? '#0f1a38' : isSelected ? '#0b7a75' : '#ffffff'}
                     strokeWidth={isActive ? 0.07 : 0.035}
                     strokeLinejoin="round"
                     className="cursor-pointer outline-none transition-[fill,stroke] duration-150 hover:opacity-90 focus-visible:stroke-brand-700"
@@ -94,14 +94,14 @@ export default function YemenMap({ counts }: { counts: Record<string, number> })
               return (
                 <g key={`dot-${r.id}`} className="pointer-events-none">
                   <circle cx={r.cx} cy={r.cy} r={0.3} fill="#ffffff" opacity={0.95} />
-                  <circle cx={r.cx} cy={r.cy} r={0.22} fill={b >= 3 ? '#166a52' : '#3fae88'} stroke="#ffffff" strokeWidth={0.04} />
+                  <circle cx={r.cx} cy={r.cy} r={0.22} fill={b >= 3 ? '#0b7a75' : '#12a39b'} stroke="#ffffff" strokeWidth={0.04} />
                   <text
                     x={r.cx + dx}
                     y={r.cy + dy}
                     textAnchor="middle"
                     fontSize={0.36}
                     fontWeight={700}
-                    fill="#0b3d2c"
+                    fill="#0f1a38"
                     stroke="#ffffff"
                     strokeWidth={0.12}
                     paintOrder="stroke"

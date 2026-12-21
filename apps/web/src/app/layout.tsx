@@ -1,9 +1,14 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Madar Intelligence',
-  description: 'منظومة ذكاء أعمال واكتشاف تجاري مدعومة بالذكاء الاصطناعي',
+  title: { default: 'Madar Intelligence — مدار SCHOOL', template: '%s' },
+  description: 'منظومة ذكاء أعمال واكتشاف تجاري من مدار SCHOOL',
+  applicationName: 'Madar Intelligence',
+};
+
+export const viewport: Viewport = {
+  themeColor: '#FAF9F5',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
