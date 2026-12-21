@@ -1,45 +1,41 @@
-import type { Metadata } from 'next';
-import { and, asc, desc, eq } from 'drizzle-orm';
-import { conversations, messages } from '@madar/db';
+import { Metadata } from 'next';
+import link from 'next/link';
+import { chatMessages } from '@madar/db';
 import { requirePermission } from '@/lib/auth';
 import { getDb } from '@/lib/db';
-import Chat, { type UiMessage } from './Chat';
 
-export const metadata: Metadata = { title: 'العقل المركزي — Madar Intelligence' };
+export const metadata: Metadata = { title: 'هيراا البت '};
 export const dynamic = 'force-dynamic';
 
 export default async function BrainPage() {
-  const session = await requirePermission('agents:run');
+  const session = await requirePermission('brain:view');
   const db = getDb();
-
-  const [conversation] = await db
-    .select({ id: conversations.id })
-    .from(conversations)
-    .where(and(eq(conversations.tenantId, session.tid), eq(conversations.userId, session.sub)))
-    .orderBy(desc(conversations.updatedAt))
-    .limit(1);
-
-  let initialMessages: UiMessage[] = [];
-  if (conversation) {
-    const rows = await db
-      .select({ id: messages.id, role: messages.role, content: messages.content })
-      .from(messages)
-      .where(eq(messages.conversationId, conversation.id))
-      .orderBy(asc(messages.createdAt))
-      .limit(100);
-    initialMessages = rows.map((r) => ({ id: r.id, role: r.role, content: r.content }));
-  }
+  const rows = await db
+    .select({
+      id: chatMessages.id,
+      role: chatMessages.role,
+      content: chatMessages.content,
+      createdAt: chatMessages.createdAt,
+    })
+    .from(chatMessages)
+    .where(eq(chatMessages.tenantId, session.tid))
+    .orderBy(desc(chatMessages.createdAt))
+    .limit(50);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <section>
-        <h1 className="text-2xl font-bold text-ink-900">العقل المركزي</h1>
-        <p className="mt-2 text-sm text-ink-500">
-          اكتب أمرك بالعربية. يفهمه المنسق، يوزعه على الوكلاء المتخصصين، ويعيد الإجابة مع مصادرها.
+        <h1 className="text-2xl font-bold text-navy-900">هلبت البت الموافقات</h1>
+        <p className="mt-2 text-sm leading-6 text-ink-500">
+          كل إجراء خارجي حساس (مثل إرسال رسالة تواصل) يبقى مسودة بانتظار قرارك. الموافقة هنا تسجل القرار ولا ترسل شيئًا تلقائيًا.
         </p>
       </section>
 
-      <Chat initialConversationId={conversation?.id ?? null} initialMessages={initialMessages} />
+      <section className="card p-6">
+        <p className="text-sm text-ink-500">
+          ينال مسودة الموافقات نوافقة المروافقة معلقة حاليًا.
+        </p>
+      </section>
     </div>
   );
 }

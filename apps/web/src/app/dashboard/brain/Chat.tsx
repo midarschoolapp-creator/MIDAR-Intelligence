@@ -1,154 +1,12 @@
-'use client';
+import { useState, useEffect, callback } from 'react';
+import { usePathname } from 'next/navigation';
 
-import { useEffect, useRef, useState } from 'react';
+// NAV_SECTIONS and isActive are duplicated in nav.tsx for the server component.
 
-export interface UiMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-}
-
-const SUGGESTIONS = [
-  'Ø£Ø¹Ø·Ù†ÙŠ ØªÙ‚Ø±ÙŠØ±Ù‹Ø§ Ø¹Ù† ÙˆØ¶Ø¹ Ø§Ù„Ø¨ÙŠØ§Ù†Ø§Øª',
-  'Ø§Ø¹Ø±Ø¶ Ø§Ù„Ù…Ø¯Ø§Ø±Ø³ ÙÙŠ ØµÙ†Ø¹Ø§Ø¡',
-  'ØªØ­Ù‚Ù‚ Ù…Ù† Ø§Ù„Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ù…ÙƒØ±Ø±Ø©',
-  'Ø­Ù„Ù„ Ù…Ø¯Ø±Ø³Ø© Ø§Ù„Ù†ÙˆØ±',
-  'Ø§ÙƒØªØ¨ Ø±Ø³Ø§Ù„Ø© Ù„Ù…Ø¯Ø±Ø³Ø© Ø§Ù„Ù†ÙˆØ±',
-];
-
-export default function Chat({
-  initialConversationId,
-  initialMessages,
-}: {
-  initialConversationId: string | null;
-  initialMessages: UiMessage[];
-}) {
-  const [conversationId, setConversationId] = useState<string | null>(initialConversationId);
-  const [items, setItems] = useState<UiMessage[]>(initialMessages);
-  const [input, setInput] = useState('');
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [items, sending]);
-
-  async function send(textToSend?: string) {
-    const text = (textToSend ?? input).trim();
-    if (!text || sending) return;
-    setError(null);
-    setSending(true);
-    setInput('');
-
-    const tempId = `local-${Date.now()}`;
-    setItems((prev) => [...prev, { id: tempId, role: 'user', content: text }]);
-
-    try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, conversationId }),
-      });
-      const data = (await res.json()) as {
-        conversationId?: string;
-        answer?: string;
-        message?: string;
-      };
-      if (!res.ok || !data.answer) {
-        setError(data.message ?? 'ØªØ¹Ø°Ø± ØªÙ†ÙÙŠØ° Ø§Ù„Ø£Ù…Ø± Ø§Ù„Ø¢Ù†. Ø­Ø§ÙˆÙ„ Ù…Ø±Ø© Ø£Ø®Ø±Ù‰.');
-        return;
-      }
-      if (data.conversationId) setConversationId(data.conversationId);
-      setItems((prev) => [...prev, { id: `a-${Date.now()}`, role: 'assistant', content: data.answer! }]);
-    } catch {
-      setError('ØªØ¹Ø°Ø± Ø§Ù„Ø§ØªØµØ§Ù„ Ø¨Ø§Ù„Ø®Ø§Ø¯Ù…. ØªØ­Ù‚Ù‚ Ù…Ù† Ø§Ù„Ø¥Ù†ØªØ±Ù†Øª ÙˆØ­Ø§ÙˆÙ„ Ù…Ø±Ø© Ø£Ø®Ø±Ù‰.');
-    } finally {
-      setSending(false);
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="rounded-2xl border border-black/5 bg-white p-4">
-        {items.length === 0 ? (
-          <p className="py-6 text-center text-sm text-ink-500">
-            Ø§ÙƒØªØ¨ Ø£Ù…Ø±Ùƒ Ø¨Ø§Ù„Ø¹Ø±Ø¨ÙŠØ© ÙÙŠ Ø§Ù„Ø£Ø³ÙÙ„. Ù…Ø«Ø§Ù„: Â«Ø£Ø¹Ø·Ù†ÙŠ ØªÙ‚Ø±ÙŠØ±Ù‹Ø§ Ø¹Ù† ÙˆØ¶Ø¹ Ø§Ù„Ø¨ÙŠØ§Ù†Ø§ØªÂ».
-          </p>
-        ) : (
-          <ul className="space-y-4">
-            {items.map((m) => (
-              <li key={m.id} className={m.role === 'user' ? 'flex justify-start' : 'flex justify-end'}>
-                <div
-                  className={
-                    m.role === 'user'
-                      ? 'max-w-[90%] rounded-2xl bg-brand-600 px-4 py-3 text-sm leading-6 whitespace-pre-wrap text-white'
-                      : 'max-w-[95%] rounded-2xl border border-black/5 bg-surface px-4 py-3 text-sm leading-6 whitespace-pre-wrap text-ink-900'
-                  }
-                >
-                  {m.content}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        {sending ? <p className="mt-3 text-xs text-ink-500">Ø¬Ø§Ø±Ù Ø§Ù„ØªÙ†ÙÙŠØ°â€¦</p> : null}
-        <div ref={endRef} />
-      </div>
-
-      {error ? (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
-
-      <div className="flex flex-wrap gap-2">
-        {SUGGESTIONS.map((s) => (
-          <button
-            key={s}
-            type="button"
-            disabled={sending}
-            onClick={() => send(s)}
-            className="rounded-full border border-brand-100 bg-brand-50 px-3 py-1.5 text-xs text-brand-700 transition hover:bg-brand-100 disabled:opacity-50"
-          >
-            {s}
-          </button>
-        ))}
-      </div>
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
-        }}
-        className="flex items-end gap-2 rounded-2xl border border-black/5 bg-white p-3"
-      >
-        <label htmlFor="brain-input" className="sr-only">
-          Ø£Ù…Ø±Ùƒ
-        </label>
-        <textarea
-          id="brain-input"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              void send();
-            }
-          }}
-          rows={2}
-          maxLength={2000}
-          placeholder="Ø§ÙƒØªØ¨ Ø£Ù…Ø±Ùƒ Ù‡Ù†Ø§â€¦"
-          className="min-h-[48px] flex-1 resize-none rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-ink-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
-        />
-        <button
-          type="submit"
-          disabled={sending || input.trim().length === 0}
-          className="rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
-        >
-          Ø¥Ø±Ø³Ø§Ù„
-        </button>
-      </form>
-    </div>
-  );
-}
+const USER_NAV_SECTIONS = [
+  { label: 'Ø§Ù„Ù…ÙˆØ§ÙÙ‚Ø§Øª', href: '/dashboard' },
+  { label: 'Ù‡ÙŠØ±Ø§Ø§, href: '/dashboard/brain' },
+  { label: 'Ù…Ø³Ø§Ù„Ø©', href: '/dashboard/approvals' },
+  { label: 'Ù‚Ø±Ø§Ø± Ø§Ù„Ù…ÙˆØ§ÙÙ‚Ø§Øª)', href: '/dashboard/sources' },
+  { label: 'Ù…Ø±ÙˆØªØ§Ù‡', href: '/dashboard/reports' },
+  { label: 'Ù…Ø±ÙÙˆØ¶',œ°¡É•˜è€œ½‘…Í¡‰½…É½Í•ÑÑ¥¹Ìœô°(€ì±…‰•°è€Ÿffff#bŸffbŸb¨œ°¡É•˜è€œ½‘…Í¡‰½…É½…½Õ¹Ðœô°)tì()™Õ¹Ñ¥½¸¥ÍÑ¥Ù”¡Á…Ñ¡¹…µ”èÍÑÉ¥¹œ°¡É•˜èÍÑÉ¥¹œ¤è‰½½±•…¸ì(€¥˜€¡¡É•˜€ôôô€œ½‘…Í¡‰½…Éœ¤É•ÑÕÉ¸Á…Ñ¡¹…µ”€ôôô€œ½‘…Í¡‰½…ÉœñðÁ…Ñ¡¹…µ”€ôôô€œ½‘…Í¡‰½…É¼œì(€É•ÑÕÉ¸Á…Ñ¡¹…µ”€ôôô¡É•˜ñðÁ…Ñ¡¹…µ”¹ÍÑ…ÉÑÍ]¥Ñ ¡€‘í¡É•™ô½€¤ì)ô()•áÁ½ÉÐ™Õ¹Ñ¥½¸9…Ù1¥ÍÐ¡ì½¹9…Ù¥…Ñ”ôèì½¹9…Ù¥…Ñ”üè€ ¤€ôøÙ½¥ô¤ì(€½¹ÍÐÁ…Ñ¡¹…µ”€ôÕÍ•A…Ñ¡¹…µ” ¤ì(€É•ÑÕÉ¸€ (€€€€ðø(€€€€€íUMI}9Y}MQ%=9L¹µ…À ¡¥Ñ•´¤€ôø(€€€€€€€¥Ñ•´¹¡É•˜€ü€ (€€€€€€€€€€ñ1¥¹¬(€€€€€€€€€€€­•äõí¥Ñ•´¹±…‰•±ô(€€€€€€€€€€€¡É•˜õí¥Ñ•´¹¡É•™ô(€€€€€€€€€€€½¹±¥¬õí½¹9…Ù¥…Ñ•ô(€€€€€€€€€€€…É¥„µÕÉÉ•¹Ðõí¥ÍÑ¥Ù”¡Á…Ñ¡¹…µ”°¥Ñ•´¹¡É•˜¤€ü€Á…”œ€èÕ¹‘•™¥¹•‘ô(€€€€€€€€€€€±…ÍÍ9…µ”õì(€€€€€€€€€€€€€¥ÍÑ¥Ù”¡Á…Ñ¡¹…µ”°¥Ñ•´¹¡É•˜¤(€€€€€€€€€€€€€€€€ü€‰±½¬É½Õ¹‘•µá°‰œµ¹…Ùä´äÀÀÁà´ÌÁä´È¸ÔÑ•áÐµÍ´™½¹ÐµÍ•µ¥‰½±Ñ•áÐµÝ¡¥Ñ”Í¡…‘½ÜµlÁ|áÁá|ÄáÁá|´ÄÁÁá}É‰„ ÈÈ°ÌØ°ÜÐ°À¸Ü¥tœ(€€€€€€€€€€€€€€€€è€‰±½¬É½Õ¹‘•µá°Áà´ÌÁä´È¸ÔÑ•áÐµÍ´™½¹Ðµµ•‘¥Õ´Ñ•áÐµ¥¹¬´ÜÀÀÑÉ…¹Í¥Ñ¥½¸¡½Ù•Èé‰œµÍ½™Ð¡½Ù•ÈéÑ•áÐµ¹…Ùä´äÀÀœ(€€€€€€€€€€€ô(€€€€€€€€€€ø(€€€€€€€€€€€í¥Ñ•´¹±…‰•±ô(€€€€€€€€€€ð½1¥¹¬ø(€€€€€€€€¤€è€ (€€€€€€€€€€ñ‘¥Ø(€€€€€€€€€€€­•äõí¥Ñ•´¹±…‰•±ô(€€€€€€€€€€€±…ÍÍ9…µ”ô‰™±•à¥Ñ•µÌµ•¹Ñ•È©ÕÍÑ¥™äµ‰•ÑÝ••¸É½Õ¹‘•µá°Áà´ÌÁä´È¸ÔÑ•áÐµÍ´Ñ•áÐµ¥¹¬´ÔÀÀˆ(€€€€€€€€€€ø(€€€€€€€€€€€€ñÍÁ…¸ùí¥Ñ•´¹±…‰•±ôð½ÍÁ…¸ø(€€€€€€€€€€€€ñÍÁ…¸±…ÍÍ9…µ”ô‰É½Õ¹‘•µ™Õ±°‰œµÍ½™ÐÁà´ÈÁä´À¸ÔÑ•áÐµlÄÁÁát™½¹Ðµµ•‘¥Õ´Ñ•áÐµ¥¹¬´ÔÀÀˆûfbŸb·ff/bœð½ÍÁ…¸ø(€€€€€€€€€€ð½‘¥Øø(€€€€€€€€¤°(€€€€€€¥ô(€€€€ð¼ø(€€¤ì)ô()•áÁ½ÉÐ™Õ¹Ñ¥½¸5½‰¥±•5•¹Ô ¤ì(€½¹ÍÐÁ…Ñ¡¹…µ”€ôÕÍ•A…Ñ¡¹…µ” ¤ì(€½¹ÍÐÉ•˜€ôÕÍ•I•˜ñ!Q51•Ñ…¥±Í±•µ•¹Ðø¡¹Õ±°¤ì((€ÕÍ•™™•Ð  ¤€ôøì(€€€¥˜€¡É•˜¹ÕÉÉ•¹Ð¤É•˜¹ÕÉÉ•¹Ð¹½Á•¸€ô™…±Í”ì(€ô°mÁ…Ñ¡¹…µ•t¤ì((€½¹ÍÐ±½Í”€ô€ ¤€ôøì(€€€¥˜€¡É•˜¹ÕÉÉ•¹Ð¤É•˜¹ÕÉÉ•¹Ð¹½Á•¸€ô™…±Í”ì(€ôì((€É•ÑÕÉ¸€ (€€€€ñ‘•Ñ…¥±ÌÉ•˜õíÉ•™ô±…ÍÍ9…µ”ô‰É½ÕÀˆø(€€€€€€ñÍÕµµ…Éä(€€€€€€€…É¥„µ±…‰•°ô‹bŸffbŸb›fb¤ˆ(€€€€€€€±…ÍÍ9…µ”ô‰™±•àÕÉÍ½ÈµÁ½¥¹Ñ•È±¥ÍÐµ¹½¹”¥Ñ•µÌµ•¹Ñ•È…À´Ä¸ÔÉ½Õ¹‘•µá°‰½É‘•È‰½É‘•Èµ±¥¹”´È‰œµÝ¡¥Ñ”Áà´ÌÁä´ÈÑ•áÐµÍ´™½¹Ðµµ•‘¥Õ´Ñ•áÐµ¥¹¬´ÜÀÀÍ•±•Ðµ¹½¹”l˜èèµÝ•‰­¥Ðµ‘•Ñ…¥±Ìµµ…É­•Été¡¥‘‘•¸ˆ(€€€€€€ø(€€€€€€€€ñÍÙœÝ¥‘Ñ ôˆÄØˆ¡•¥¡ÐôˆÄØˆÙ¥•Ý	½àôˆÀ€À€ÄØ€ÄØˆ™¥±°ô‰¹½¹”ˆ…É¥„µ¡¥‘‘•¸ô‰ÑÉÕ”ˆø(€€€€€€€€€€ñÁ…Ñ ô‰4È€Ñ ÄÉ4È€á ÄÉ4È€ÄÉ ÄÈˆÍÑÉ½­”ô‰ÕÉÉ•¹Ñ½±½ÈˆÍÑÉ½­•]¥‘Ñ ôˆÄ¸ØˆÍÑÉ½­•1¥¹•…Àô‰É½Õ¹ˆ€¼ø(€€€€€€€€ð½ÍÙœø(€€€€€€€ƒbŸffbŸb›fb¤(€€€€€€ð½ÍÕµµ…Éäø(€€€€€€ñ¹…Ø±…ÍÍ9…µ”ô‰…‰Í½±ÕÑ”¥¹Í•Ðµà´ÌÑ½Àµ™Õ±°è´ÌÀµÐ´Èµ…àµ µlÜÁÙ¡tÍÁ…”µä´Ä½Ù•É™±½Üµäµ…ÕÑ¼É½Õ¹‘•µlÄáÁát‰½É‘•È‰½É‘•Èµ±¥¹”‰œµÝ¡¥Ñ”À´ÌÍ¡…‘½Üµ…Éµ±œˆø(€€€€€€€€ñ9…Ù1¥ÍÐ½¹9…Ù¥…Ñ”õí±½Í•ô€¼ø(€€€€€€ð½¹…Øø(€€€€ð½‘•Ñ…¥±Ìø(€€¤ì)ô(
