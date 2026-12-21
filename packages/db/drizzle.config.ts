@@ -1,9 +1,3 @@
-import { defineConfig } from 'drizzle-kit';
+import { config } from 'dotenv';
 
-export default defineConfig({
-  schema: './src/schema.ts',
-  out: './migrations',
-  dialect: 'sqlite',
-  strict: true,
-  verbose: true,
-});
+export default config;
