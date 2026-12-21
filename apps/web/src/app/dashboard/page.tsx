@@ -18,6 +18,10 @@ const STAGE_ITEMS = [
   { title: 'استيراد CSV/Excel يدوي مع معاينة قبل الاستيراد', done: true },
   { title: 'محرك التحقق: دمج التكرار ودرجة الثقة والتعارضات', done: true },
   { title: 'اختبار على محافظة واحدة وتقرير تغطية صادق', done: true },
+  { title: 'ملفات المؤسسات في الواجهة مع الحقائق ومصادرها', done: true },
+  { title: 'درجة ملاءمة قابلة للتفسير (madar-fit-v1) بأسباب وأدلة', done: true },
+  { title: 'احتياجات محتملة وفرص مقترحة موسومة كاستنتاج', done: true },
+  { title: 'اختبار التحليل على مؤسسات حقيقية', done: true },
 ];
 
 export default async function DashboardPage({
@@ -40,7 +44,7 @@ export default async function DashboardPage({
       <section>
         <h1 className="text-2xl font-bold text-ink-900">لوحة القيادة</h1>
         <p className="mt-2 text-sm text-ink-500">
-          مرحبًا بك في مساحة العمل. هذه الصفحة تعرض حالة مشروع Madar Intelligence (المرحلة الرابعة مكتملة).
+          مرحبًا بك في مساحة العمل. هذه الصفحة تعرض حالة مشروع Madar Intelligence (المرحلة الخامسة مكتملة).
         </p>
       </section>
 
@@ -93,14 +97,22 @@ export default async function DashboardPage({
             ? 'افتح «العقل المركزي» واكتب أمرك بالعربية (مثال: «أعطني تقريرًا عن وضع البيانات»). ولجلب مؤسسات حقيقية من HDX أو Wikidata أو من ملف، افتح «مصادر البيانات».'
             : 'تشغيل الوكلاء متاح لأدوار المالك والمدير والمحلل.'}
         </p>
-        {can(session.role, 'sources:manage') ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {can(session.role, 'sources:manage') ? (
+            <a
+              href="/dashboard/sources"
+              className="inline-block rounded-lg border border-brand-100 bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-100"
+            >
+              فتح مصادر البيانات
+            </a>
+          ) : null}
           <a
-            href="/dashboard/sources"
-            className="mt-3 inline-block rounded-lg border border-brand-100 bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-100"
+            href="/dashboard/institutions"
+            className="inline-block rounded-lg border border-brand-100 bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-100"
           >
-            فتح مصادر البيانات
+            فتح المؤسسات
           </a>
-        ) : null}
+        </div>
       </section>
 
       <section className="rounded-2xl border border-black/5 bg-white p-6">

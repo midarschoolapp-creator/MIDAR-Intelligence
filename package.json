@@ -11,7 +11,7 @@
     "dev": "npm run dev -w @madar/web",
     "build": "npm run build -w @madar/web",
     "typecheck": "npm run typecheck -w @madar/core && npm run typecheck -w @madar/db && npm run typecheck -w @madar/sources && npm run typecheck -w @madar/agents && npm run typecheck -w @madar/web",
-    "test": "tsx --test packages/core/src/rbac.test.ts packages/core/src/crypto.test.ts packages/agents/src/router.test.ts packages/sources/src/sources.test.ts",
+    "test": "tsx --test packages/core/src/rbac.test.ts packages/core/src/crypto.test.ts packages/agents/src/router.test.ts packages/agents/src/fit.test.ts packages/sources/src/sources.test.ts",
     "db:generate": "npm run db:generate -w @madar/db",
     "user:create": "tsx scripts/create-user.ts",
     "sample:seed": "tsx scripts/seed-sample.ts"

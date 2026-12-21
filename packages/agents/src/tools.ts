@@ -159,7 +159,17 @@ export async function getReviewQueue(ctx: BrainContext) {
 const scoreInput = z.object({
   orgId: z.string().min(1).max(64),
   score: z.number().int().min(0).max(100),
-  reasons: z.array(z.object({ reason: z.string().max(200), weight: z.number().int().min(-100).max(100) })).max(20),
+  reasons: z
+    .array(
+      z.object({
+        reason: z.string().max(200),
+        weight: z.number().int().min(-100).max(100),
+        evidence: z.string().max(300).optional(),
+        kind: z.enum(['fact', 'inference']).optional(),
+        code: z.string().max(40).optional(),
+      }),
+    )
+    .max(20),
   model: z.string().max(60),
 });
 

@@ -9,15 +9,14 @@ import { AGENT_LABELS, BRAIN_MODEL, ORG_TYPE_LABELS } from './types';
 import type { Slots } from './router';
 import {
   findDuplicates,
-  getOrgProfile,
   getReviewQueue,
   getStatsOverview,
   listSources,
   requestApproval,
-  saveScore,
   searchOrgs,
   type OrgRow,
 } from './tools';
+import { runOrgAnalysis } from './analyze';
 
 const DB_SOURCE: SourceRef = { label: 'قاعدة بيانات Madar Intelligence', detail: 'جدول organizations (مؤسسات مساحة العمل)' };
 
@@ -91,37 +90,6 @@ async function verificationAgent(ctx: BrainContext, slots: Slots): Promise<Agent
   };
 }
 
-function scoreOrg(profile: NonNullable<Awaited<ReturnType<typeof getOrgProfile>>>) {
-  const reasons: Array<{ reason: string; weight: number }> = [];
-  let score = 0;
-  if (profile.location?.governorate) {
-    score += 15;
-    reasons.push({ reason: `الموقع محدد (${profile.location.governorate})`, weight: 15 });
-  }
-  if (profile.contacts.length > 0) {
-    score += 25;
-    reasons.push({ reason: `توجد ${profile.contacts.length} قناة تواصل منشورة`, weight: 25 });
-  }
-  if (profile.org.website) {
-    score += 15;
-    reasons.push({ reason: 'الموقع الإلكتروني متوفر', weight: 15 });
-  }
-  if (profile.org.description) {
-    score += 15;
-    reasons.push({ reason: 'يوجد وصف للمؤسسة', weight: 15 });
-  }
-  if (profile.assertions.length > 0) {
-    score += 10;
-    reasons.push({ reason: `عدد الأدلة المسجلة ${profile.assertions.length}`, weight: 10 });
-  }
-  if (profile.opportunities.length > 0) {
-    score += 20;
-    reasons.push({ reason: `توجد ${profile.opportunities.length} فرصة مسجلة`, weight: 20 });
-  }
-  if (reasons.length === 0) reasons.push({ reason: 'لا توجد بيانات كافية للتقييم', weight: 0 });
-  return { score: Math.min(100, score), reasons };
-}
-
 async function pickOrg(ctx: BrainContext, slots: Slots): Promise<OrgRow | null> {
   const byKeyword = slots.keyword
     ? await searchOrgs(ctx, { keyword: slots.keyword, governorate: slots.governorate, orgType: slots.orgType, limit: 5 })
@@ -143,8 +111,8 @@ async function analysisAgent(ctx: BrainContext, slots: Slots): Promise<AgentOutp
     };
   }
 
-  const profile = await getOrgProfile(ctx, { orgId: org.id });
-  if (!profile) {
+  const result = await runOrgAnalysis(ctx, org.id);
+  if (!result) {
     return {
       agent: 'analysis',
       summary: 'تعذر قراءة ملف المؤسسة.',
@@ -153,36 +121,40 @@ async function analysisAgent(ctx: BrainContext, slots: Slots): Promise<AgentOutp
     };
   }
 
-  const { score, reasons } = scoreOrg(profile);
-  await saveScore(ctx, { orgId: org.id, score, reasons, model: 'heuristic-v1' });
-
   const bullets: string[] = [];
-  bullets.push(`النوع: ${ORG_TYPE_LABELS[profile.org.type]}${profile.org.isSample ? ' [بيانات تجريبية]' : ''}`);
-  if (profile.location?.governorate) {
-    bullets.push(`الموقع: ${profile.location.governorate}${profile.location.district ? ` — ${profile.location.district}` : ''}`);
+  bullets.push(`النوع: ${ORG_TYPE_LABELS[result.orgType]}${result.isSample ? ' [بيانات تجريبية — ليست بيانات حقيقية]' : ''}`);
+  bullets.push(
+    `الحقائق المسجلة: ${result.factsSummary.total} (موثّقة: ${result.factsSummary.verified}، غير موثّقة: ${result.factsSummary.unverified}، تعارض: ${result.factsSummary.conflict}).`,
+  );
+  bullets.push(
+    `درجة الملاءمة (استنتاج آلي ${result.model}): ${result.fit.score}/100 — ${result.fit.bandLabel}.`,
+  );
+  for (const r of result.fit.reasons) {
+    bullets.push(`• ${r.reason} (${r.weight >= 0 ? '+' : ''}${r.weight}) — ${r.evidence}`);
   }
-  bullets.push(`قنوات التواصل المنشورة: ${profile.contacts.length}`);
-  if (profile.org.website) bullets.push(`الموقع الإلكتروني: ${profile.org.website}`);
-  if (profile.assertions.length > 0) {
-    const verified = profile.assertions.filter((a) => a.status === 'verified').length;
-    bullets.push(`الأدلة: ${profile.assertions.length} (موثقة: ${verified}).`);
+  bullets.push('احتياجات محتملة (استنتاجات — ليست حقائق):');
+  for (const n of result.needs.slice(0, 5)) {
+    bullets.push(`• ${n.title} — ثقة ${n.confidence}% — ${n.rationale}`);
   }
-  if (profile.opportunities.length > 0) {
-    for (const op of profile.opportunities.slice(0, 5)) {
-      bullets.push(`فرصة [${op.isSample ? 'تجريبية' : 'مسجلة'}]: ${op.description} (ثقة ${op.confidence}%)`);
+  if (result.opportunities.length > 0) {
+    for (const op of result.opportunities) {
+      bullets.push(`${op.description} (ثقة ${op.confidence}%)`);
     }
   } else {
-    bullets.push('لا توجد فرص مسجلة لهذه المؤسسة بعد.');
+    bullets.push('لم تُقترح فرص بثقة كافية بعد.');
   }
-  bullets.push(
-    `درجة الملاءمة (استنتاج آلي): ${score}/100 — ${reasons.map((r) => `${r.reason} (${r.weight >= 0 ? '+' : ''}${r.weight})`).join('، ')}`,
-  );
 
   return {
     agent: 'analysis',
-    summary: `ملف ${org.name} جاهز. الدرجة محسوبة بقواعد شفافة وحُفظت في lead_scores.`,
+    summary: `ملف ${result.orgName} جاهز. حُفظت الدرجة و${result.needs.length} احتياجًا محتملًا (استنتاجات) و${result.opportunities.length} فرصة مقترحة.`,
     bullets,
-    sources: [orgSource(org), { label: 'الدرجة', detail: 'استنتاج من قواعد شفافة (heuristic-v1)، وليس حقيقة' }],
+    sources: [
+      orgSource(org),
+      {
+        label: 'الدرجة والاحتياجات',
+        detail: `استنتاج من قواعد معلنة (${result.model}) — ليست حقائق. الحقائق تأتي من assertions بمصادرها.`,
+      },
+    ],
   };
 }
 

@@ -404,9 +404,11 @@ export const leadScores = sqliteTable(
       .notNull()
       .references(() => organizations.id, { onDelete: 'cascade' }),
     score: integer('score').notNull(),
-    /** أسباب الدرجة، لتكون قابلة للتفسير */
+    /** أسباب الدرجة، لتكون قابلة للتفسير: نص السبب ووزنه ودليله ونوعه */
     reasons: text('reasons', { mode: 'json' })
-      .$type<Array<{ reason: string; weight: number }>>()
+      .$type<
+        Array<{ reason: string; weight: number; evidence?: string; kind?: 'fact' | 'inference'; code?: string }>
+      >()
       .notNull()
       .default([]),
     model: text('model'),

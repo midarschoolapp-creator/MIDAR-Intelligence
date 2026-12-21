@@ -4,7 +4,7 @@ import { requireSession } from '@/lib/auth';
 const NAV_SECTIONS = [
   { label: 'العقل المركزي', href: '/dashboard/brain' },
   { label: 'لوحة القيادة', href: '/dashboard' },
-  { label: 'المؤسسات', href: null },
+  { label: 'المؤسسات', href: '/dashboard/institutions' },
   { label: 'العملاء المحتملون', href: null },
   { label: 'المنافسون', href: null },
   { label: 'الفرص', href: null },
@@ -27,7 +27,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </div>
           <div>
             <div className="text-sm font-bold text-ink-900">Madar Intelligence</div>
-            <div className="text-xs text-ink-500">النسخة 0.4 — المرحلة 4</div>
+            <div className="text-xs text-ink-500">النسخة 0.5 — المرحلة 5</div>
           </div>
         </div>
 
