@@ -1,110 +1,15 @@
-import type { Metadata } from 'next';
-import { permissionsFor, ROLE_LABELS, can } from '@madar/core';
-import { requireSession } from '@/lib/auth';
+import { Metadata } from 'next';
+import link from 'next/link';
+import { count, sum, eq} from 'drizzle-orm';
+import { outreachMessages, outreachSent, approvals } from '@madar/db';
+import { requirePermission } from '@/lib/auth';
+import { getDb } from '@/lib/db';
 
-export const metadata: Metadata = { title: 'Ù„ÙˆØ­Ø© Ø§Ù„Ù‚ÙŠØ§Ø¯Ø© â€” Madar Intelligence' };
+export const metadata: Metadata = { title: 'Ø§Ù„Ù…ÙˆØ§ÙÙ‚Ø§Øª' };
 
-const STAGE_ITEMS = [
-  { title: 'Ù‡ÙŠÙƒÙ„ Ø§Ù„Ù…Ø´Ø±ÙˆØ¹ Ø§Ù„Ù…Ø³ØªÙ‚Ù„', done: true },
-  { title: 'Ù…Ø®Ø·Ø· Ù‚Ø§Ø¹Ø¯Ø© Ø§Ù„Ø¨ÙŠØ§Ù†Ø§Øª (Cloudflare D1 + Drizzle)', done: true },
-  { title: 'Ø§Ù„Ø£Ø¯ÙˆØ§Ø± ÙˆØ§Ù„ØµÙ„Ø§Ø­ÙŠØ§Øª', done: true },
-  { title: 'ØªØ³Ø¬ÙŠÙ„ Ø§Ù„Ø¯Ø®ÙˆÙ„ ÙˆØ³Ø¬Ù„ Ø§Ù„ØªØ¯Ù‚ÙŠÙ‚', done: true },
-  { title: 'Ø±Ø¨Ø· Ù‚Ø§Ø¹Ø¯Ø© Ø¨ÙŠØ§Ù†Ø§Øª Ø­Ù‚ÙŠÙ‚ÙŠØ© ÙˆØ§Ù„Ù†Ø´Ø± Ø¹Ù„Ù‰ Cloudflare', done: true },
-  { title: 'Ø§Ù„Ø¹Ù‚Ù„ Ø§Ù„Ù…Ø±ÙƒØ²ÙŠ ÙˆÙ…Ø­Ø§Ø¯Ø«Ø© Ø§Ù„Ø£ÙˆØ§Ù…Ø± Ø§Ù„Ø¹Ø±Ø¨ÙŠØ©', done: true },
-  { title: 'Ø§Ù„ÙˆÙƒÙ„Ø§Ø¡ Ø§Ù„Ù…ØªØ®ØµØµÙˆÙ† (5 ÙˆÙƒÙ„Ø§Ø¡ + Ù…Ù†Ø³Ù‚)', done: true },
-  { title: 'Ø£Ø¯ÙˆØ§Øª Ù…Ø­Ø¯Ø¯Ø© Ù…Ø³Ø¨Ù‚Ù‹Ø§ Ø¨Ø¯ÙˆÙ† SQL Ø­Ø±', done: true },
-  { title: 'Ø³Ø¬Ù„ ØªØ´ØºÙŠÙ„Ø§Øª Ø§Ù„ÙˆÙƒÙ„Ø§Ø¡ ÙˆØ§Ù„ØªÙƒÙ„ÙØ©', done: true },
-];
+export const dynamic = 'force-dynamic';
 
-export default async function DashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ denied?: string }>;
-}) {
-  const session = await requireSession();
-  const { denied } = await searchParams;
-  const permissions = permissionsFor(session.role);
-
-  return (
-    <div className="mx-auto max-w-5xl space-y-8">
-      {denied ? (
-        <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Ù„Ø§ ØªÙ…Ù„Ùƒ ØµÙ„Ø§Ø­ÙŠØ© Ø§Ù„ÙˆØµÙˆÙ„ Ø¥Ù„Ù‰ Ø§Ù„ØµÙØ­Ø© Ø§Ù„Ù…Ø·Ù„ÙˆØ¨Ø©.
-        </p>
-      ) : null}
-
-      <section>
-        <h1 className="text-2xl font-bold text-ink-900">Ù„ÙˆØ­Ø© Ø§Ù„Ù‚ÙŠØ§Ø¯Ø©</h1>
-        <p className="mt-2 text-sm text-ink-500">
-          Ù…Ø±Ø­Ø¨Ù‹Ø§ Ø¨Ùƒ ÙÙŠ Ù…Ø³Ø§Ø­Ø© Ø§Ù„Ø¹Ù…Ù„. Ù‡Ø°Ù‡ Ø§Ù„ØµÙØ­Ø© ØªØ¹Ø±Ø¶ Ø­Ø§Ù„Ø© Ù…Ø´Ø±ÙˆØ¹ Madar Intelligence (Ø§Ù„Ù…Ø±Ø­Ù„Ø© Ø§Ù„Ø«Ø§Ù„Ø«Ø© Ù…ÙƒØªÙ…Ù„Ø©).
-        </p>
-      </section>
-
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-black/5 bg-white p-5">
-          <div className="text-xs text-ink-500">Ø§Ù„Ø¯ÙˆØ±</div>
-          <div className="mt-1 text-lg font-bold text-ink-900">{ROLE_LABELS[session.role]}</div>
-          <div className="mt-1 text-xs text-ink-500">ØªÙÙØ±Ø¶ Ø§Ù„ØµÙ„Ø§Ø­ÙŠØ§Øª ÙÙŠ Ø§Ù„Ø®Ø§Ø¯Ù…</div>
-        </div>
-        <div className="rounded-2xl border border-black/5 bg-white p-5">
-          <div className="text-xs text-ink-500">Ù…Ø³Ø§Ø­Ø© Ø§Ù„Ø¹Ù…Ù„</div>
-          <div className="mt-1 font-mono text-xs text-ink-900" dir="ltr">
-            {session.tid}
-          </div>
-          <div className="mt-1 text-xs text-ink-500">Ù…Ø³ØªÙ‚Ù„Ø© Ø¹Ù† Ù…Ø¯Ø§Ø± School</div>
-        </div>
-        <div className="rounded-2xl border border-black/5 bg-white p-5">
-          <div className="text-xs text-ink-500">Ø¹Ø¯Ø¯ Ø§Ù„ØµÙ„Ø§Ø­ÙŠØ§Øª</div>
-          <div className="mt-1 text-lg font-bold text-ink-900">{permissions.length}</div>
-          <div className="mt-1 text-xs text-ink-500">
-            {can(session.role, 'agents:run') ? 'ÙŠÙ…ÙƒÙ†Ùƒ ØªØ´ØºÙŠÙ„ Ø§Ù„ÙˆÙƒÙ„Ø§Ø¡' : 'ØªØ´ØºÙŠÙ„ Ø§Ù„ÙˆÙƒÙ„Ø§Ø¡ ØºÙŠØ± Ù…ØªØ§Ø­ Ù„Ø¯ÙˆØ±Ùƒ'}
-          </div>
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-black/5 bg-white p-6">
-        <h2 className="mb-4 text-lg font-bold text-ink-900">Ø­Ø§Ù„Ø© Ø§Ù„Ù…Ø±Ø§Ø­Ù„</h2>
-        <ul className="space-y-3">
-          {STAGE_ITEMS.map((item) => (
-            <li key={item.title} className="flex items-center gap-3 text-sm">
-              <span
-                className={
-                  item.done
-                    ? 'flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-700'
-                    : 'flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 text-amber-700'
-                }
-              >
-                {item.done ? 'âœ“' : 'â€¦'}
-              </span>
-              <span className={item.done ? 'text-ink-900' : 'text-ink-500'}>{item.title}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="rounded-2xl border border-black/5 bg-white p-6">
-        <h2 className="mb-2 text-lg font-bold text-ink-900">Ø§Ù„Ø¹Ù‚Ù„ Ø§Ù„Ù…Ø±ÙƒØ²ÙŠ</h2>
-        <p className="text-sm text-ink-500">
-          {can(session.role, 'agents:run')
-            ? 'Ø§ÙØªØ­ ØµÙØ­Ø© Â«Ø§Ù„Ø¹Ù‚Ù„ Ø§Ù„Ù…Ø±ÙƒØ²ÙŠÂ» Ù…Ù† Ø§Ù„Ù‚Ø§Ø¦Ù…Ø© ÙˆØ§ÙƒØªØ¨ Ø£Ù…Ø±Ùƒ Ø¨Ø§Ù„Ø¹Ø±Ø¨ÙŠØ© (Ù…Ø«Ø§Ù„: Â«Ø£Ø¹Ø·Ù†ÙŠ ØªÙ‚Ø±ÙŠØ±Ù‹Ø§ Ø¹Ù† ÙˆØ¶Ø¹ Ø§Ù„Ø¨ÙŠØ§Ù†Ø§ØªÂ»).'
-            : 'ØªØ´ØºÙŠÙ„ Ø§Ù„ÙˆÙƒÙ„Ø§Ø¡ Ù…ØªØ§Ø­ Ù„Ø£Ø¯ÙˆØ§Ø± Ø§Ù„Ù…Ø§Ù„Ùƒ ÙˆØ§Ù„Ù…Ø¯ÙŠØ± ÙˆØ§Ù„Ù…Ø­Ù„Ù„.'}
-        </p>
-      </section>
-
-      <section className="rounded-2xl border border-black/5 bg-white p-6">
-        <h2 className="mb-3 text-lg font-bold text-ink-900">ØµÙ„Ø§Ø­ÙŠØ§ØªÙƒ</h2>
-        <div className="flex flex-wrap gap-2">
-          {permissions.map((p) => (
-            <span
-              key={p}
-              dir="ltr"
-              className="rounded-full border border-brand-100 bg-brand-50 px-3 py-1 font-mono text-xs text-brand-700"
-            >
-              {p}
-            </span>
-          ))}
-        </div>
-      </section>
-    </div>
-  );
-}
+const STATUS_LABELS: Record<string, string> = {
+  pending: 'Ø¨Ø§Ù†ØªØ¸Ø§Ø± Ø§Ù„Ù‚Ø±Ø§Ø±',
+  approved: 'Ù…ÙˆØ§ÙÙ‚ Ø¹Ù„ÙŠÙ‡'\,
+  rejected: 'Ù…Ø±ÙÙˆØ¶',œ°(€Í•¹Ðè€ŸfbÇff#b¨œ°(€™…¥±•è€Ÿf#bÏb£f+fœ°)ôì()•áÁ½ÉÐ‘•™…Õ±Ð…Íå¹Œ™Õ¹Ñ¥½¸…Í¡‰½…É‘A…” ¤ì(€½¹ÍÐÍ•ÍÍ¥½¸€ô…Ý…¥ÐÉ•ÅÕ¥É•A•Éµ¥ÍÍ¥½¸ ‰½…ÉéÙ¥•Üœ¤ì(€½¹ÍÐ‘ˆ€ô•Ñˆ ¤ì((€½¹ÍÐm…ÕÑ½µ…Ñ¥½¹Ít€ô…Ý…¥Ð‘ˆ(€€€€¹Í•±•Ð¡ì(€€€€€¥è…ÕÑ½µ…Ñ¥½¹Ì¹¥°(€€€€€¹…µ”è…ÕÑ½µ…Ñ¥½¹Ì¹¹…µ”°(€€€€€ÍÑ…ÑÕÌè…ÕÑ½µ…Ñ¥½¹Ì¹ÍÑ…ÑÕÌ°(€€€€€ÉÕ¹Í½Õ¹Ðè…ÕÑ½µ…Ñ¥½¹Ì¹ÉÕ¹Í½Õ¹Ð°(€€€€€±…ÍÑIÕ¹Ðè…ÕÑ½µ…Ñ¥½¹Ì¹±…ÍÑIÕ¹Ð°(€€€ô¤(€€€€¹™É½´¡…ÕÑ½µ…Ñ¥½¹Ì¤(€€€€¹Ý¡•É”¡•Ä¡…ÕÑ½µ…Ñ¥½¹Ì¹Ñ•¹…¹Ñ%°Í•ÍÍ¥½¸¹Ñ¥¤¤ì((€½¹ÍÐl½ÕÑÉ•…¡MÑ…ÑÌt€ô…Ý…¥Ð‘ˆ(€€€€¹Í•±•Ð¡ì(€€€€€Ñ½Ñ…°è½Õ¹Ð¡½ÕÑÉ•…¡5•ÍÍ…•Ì¹¥¤°(€€€€€Í•¹ÐèÍÕ´¡½ÕÑÉ•…¡M•¹Ð¹Í•¹Ð¤°(€€€ô¤(€€€€¹™É½´¡½ÕÑÉ•…¡5•ÍÍ…•Ì¤(€€€€¹±•™Ñ)½¥¸¡½ÕÑÉ•…¡M•¹Ð°•Ä¡½ÕÑÉ•…¡M•¹Ð¹½ÕÑÉ•…¡5•ÍÍ…•%°½ÕÑÉ•…¡5•ÍÍ…•Ì¹¥¤¤(€€€€¹Ý¡•É”¡•Ä¡½ÕÑÉ•…¡5•ÍÍ…•Ì¹Ñ•¹…¹Ñ%°Í•ÍÍ¥½¸¹Ñ¥¤¤(€€€€¹É½ÕÁ	ä ¤ì((€½¹ÍÐlÁ•¹‘¥¹½Õ¹Ðt€ô…Ý…¥Ð‘ˆ(€€€€¹Í•±•Ð¡ì½Õ¹Ðè½Õ¹Ð¡…ÁÁÉ½Ù…±Ì¹¥¤ô¤(€€€€¹™É½´¡…ÁÁÉ½Ù…±Ì¤(€€€€¹Ý¡•É”¡•Ä¡…ÁÁÉ½Ù…±Ì¹Ñ•¹…¹Ñ%°Í•ÍÍ¥½¸¹Ñ¥¤¤(€€€€¹Ý¡•É”¡•Ä¡…ÁÁÉ½Ù…±Ì¹ÍÑ…ÑÕÌ°€Á•¹‘¥¹œœ¤¤ì((€É•ÑÕÉ¸€ (€€€€ñ‘¥Ø±…ÍÍ9…µ”ô‰µàµ…ÕÑ¼µ…àµÜ´Ñá°ÍÁ…”µä´Øˆø(€€€€€€ñÍ•Ñ¥½¸ø(€€€€€€€€ñ Ä±…ÍÍ9…µ”ô‰Ñ•áÐ´Éá°™½¹Ðµ‰½±Ñ•áÐµ¹…Ùä´äÀÀˆûbŸfff#bŸffbŸb¨ð½ Äø(€€€€€€€€ñÀ±…ÍÍ9…µ”ô‰µÐ´ÈÑ•áÐµÍ´±•…‘¥¹œ´ØÑ•áÐµ¥¹¬´ÔÀÀˆø(€€€€€€€€€ƒfbœƒb«f#b³b¼ƒbßfb£bŸb¨ƒff#bŸffb¤ƒfbçffb¤ƒb·bŸff+f/bœ¸(€€€€€€€€€€ñÍÑÉ½¹œøƒbŸfb³bŸfƒff#bŸffb¤ƒbŸfb“b¯bÇfƒbŸfbŸfb³ffð½ÍÑÉ½¹œøƒbŸfff#bŸffb¤ƒbŸfb£b¬ƒbŸffbÇf#bŸffb¤ƒfbçffb¤ƒb·bŸff+f/bœ¸(€€€€€€€€ð½Àø(€€€€€€ð½Í•Ñ¥½¸ø((€€€€€€ñÍ•Ñ¥½¸±…ÍÍ9…µ”ô‰É¥…À´ÐÍ´éÉ¥µ½±Ì´È±œéÉ¥µ½±Ì´Ìˆø(€€€€€€€€ñ‘¥Ø±…ÍÍ9…µ”ô‰…ÉÀ´Ôˆø(€€€€€€€€€€ñ Ì±…ÍÍ9…µ”ô‰Ñ•áÐµÍ´™½¹ÐµÍ•µ¥‰½±Ñ•áÐµ¥¹¬´ÔÀÀˆûb³bÇbÏfƒbŸfff#bŸffbŸb¨ð½ Ìø(€€€€€€€€€€ñÀ±…ÍÍ9…µ”ô‰µÐ´ÈÑ•áÐ´Íá°™½¹Ðµ‰½±Ñ•áÐµ¹…Ùä´äÀÀˆø)í…ÕÑ½µ…Ñ¥½¹Ì¹±•¹Ñ¡ôð½Àø(€€€€€€€€€€ñÀ±…ÍÍ9…µ”ô‰Ñ•áÐµáÌÑ•áÐµ¥¹¬´ÔÀÀˆø(€€€€€€€€€€€í…ÕÑ½µ…Ñ¥½¹Ì¹™¥±Ñ•È ¡È¤€ôøÈ¹ÍÑ…ÑÕÌ€ôôô€…Ñ¥Ù”œ¤¹±•¹Ñ¡ôƒf#b«bÏb³f+fƒbŸfff#bŸffbŸb¨ƒbŸffbÏf#b¿b¤(€€€€€€€€€€ð½Àø(€€€€€€€€ð½‘¥Øø((€€€€€€€€ñ‘¥Ø±…ÍÍ9…µ”ô‰…ÉÀ´Ôˆø(€€€€€€€€€€ñ Ì±…ÍÍ9…µ”ô‰Ñ•áÐµÍ´™½¹ÐµÍ•µ¥‰½±Ñ•áÐµ¥¹¬´ÔÀÀˆû¶bÇff#bœð½ Ìø(€€€€€€€€€€ñÀ±…ÍÍ9…µ”ô‰µÐ´ÈÑ•áÐ´Íá°™½¹Ðµ‰½±Ñ•áÐµ…•¹Ð´ÜÀÀˆø(€€€€€€€€€€€í½ÕÑÉ•…¡MÑ…ÑÌ¹Ñ½Ñ…±ô(€€€€€€€€€€ð½Àø(€€€€€€€€€€ñÀ±…ÍÍ9…µ”ô‰Ñ•áÐµáÌÑ•áÐµ¥¹¬´ÔÀÀˆø(€€€€€€€€€€€í½ÕÑÉ•…¡MÑ…ÑÌ¹Í•¹Ñôƒffƒb—b³bÇbŸb„ƒbëf+bÄƒb×bŸfb´(€€€€€€€€€€ð½Àø(€€€€€€€€ð½‘¥Øø((€€€€€€€€ñ‘¥Ø±…ÍÍ9…µ”ô‰…ÉÀ´Ôˆø(€€€€€€€€€€ñ Ì±…ÍÍ9…µ”ô‰Ñ•áÐµÍ´™½¹ÐµÍ•µ¥‰½±Ñ•áÐµ¥¹¬´ÔÀÀˆû¶bÇf#bŸffb¤ƒbŸfbßfb €ð½ Ìø(€€€€€€€€€€ñÀ±…ÍÍ9…µ”ô‰µÐ´ÈÑ•áÐ´Íá°™½¹Ðµ‰½±Ñ•áÐµ…•¹Ð´ÜÀÀˆø(€€€€€€€€€€€íÁ•¹‘¥¹½Õ¹Ñô(€€€€€€€€€€ð½Àø(€€€€€€€€€€ñÀ±…ÍÍ9…µ”ô‰Ñ•áÐµáÌÑ•áÐµ¥¹¬´ÔÀÀˆø(€€€€€€€€€€€ƒf#b«bÏb³f+fƒbŸfff#bŸffbŸb¨ƒbŸfbßfb ƒffbœƒb«bÏb³f(€€€€€€€€€€ð½Àø(€€€€€€€€ð½‘¥Øø(€€€€€€ð½Í•Ñ¥½¸ø(€€€€ð½‘¥Øø(€€¤ì)ô(
