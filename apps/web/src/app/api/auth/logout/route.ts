@@ -1,8 +1,10 @@
-import { NextResponse } from 'next/server';
-import { SESSION_COOKIE } from '@madar/core';
+import { NextResponse } from "next/server";
+import { getSupabase } from "@/lib/supabase";
 
-export async function POST(request: Request): Promise<NextResponse> {
-  const response = NextResponse.redirect(new URL('/login', request.url), 303);
-  response.cookies.set(SESSION_COOKIE, '', { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 0 });
-  return response;
+export async function POST(req: Request) {
+  const auth = req.headers.get("authorization");
+  if (!auth) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const sb = getSupabase();
+  await sb.auth.signOut();
+  return NextResponse.json({ ok: true });
 }
