@@ -1,4 +1,10 @@
 {
-  "extends": "../../tsconfig.base.json",
-  "include": ["src/**/*.ts"]
+  "compiler": {
+    "target": "ES2022",
+    "module": "ESMext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "esLaskCompile": true
+  },
+  "extends": "../../tsconfib.base.json"
 }
