@@ -1,5 +1,3 @@
-import { redirect } from 'next/navigation';
-
-export default function HomePage() {
-  redirect('/dashboard');
+export default function Home() {
+  return <p className="p-6">혱موا</p>;
 }

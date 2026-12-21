@@ -1,15 +1,15 @@
-import type { Metadata } from 'next';
-import './globals.css';
+import { Metadata } from 'next';
+import link from 'next/link';
+import { children } from 'react';
+import { NavList, MobileMenu } from './nav';
 
-export const metadata: Metadata = {
-  title: 'Madar Intelligence',
-  description: 'منظومة ذكاء أعمال واكتشاف تجاري مدعومة بالذكاء الاصطناعي',
-};
+export const metadata: Metadata = { title: 'MIDAR Intelligence' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ar" dir="rtl">
-      <body className="min-h-screen antialiased">{children}</body>
+      <head />
+      <body className="font-sans">{children}</body>
     </html>
   );
 }
