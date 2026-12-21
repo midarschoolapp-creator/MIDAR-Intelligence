@@ -1,15 +1,157 @@
-import { Metadata } from 'next';
-import link from 'next/link';
-import { count, sum, eq} from 'drizzle-orm';
-import { outreachMessages, outreachSent, approvals } from '@madar/db';
-import { requirePermission } from '@/lib/auth';
-import { getDb } from '@/lib/db';
+import type { Metadata } from 'next';
+import { permissionsFor, ROLE_LABELS, can } from '@madar/core';
+import { requireSession } from '@/lib/auth';
 
-export const metadata: Metadata = { title: 'ุงูู…ูุงููุงุช' };
+export const metadata: Metadata = { title: 'ููุญุฉ ุงูููุงุฏุฉ' };
 
-export const dynamic = 'force-dynamic';
+const STAGE_ITEMS = [
+  { title: 'ูููู ุงูู…ุดุฑูุน ุงูู…ุณุชูู', done: true },
+  { title: 'ู…ุฎุทุท ูุงุนุฏุฉ ุงูุจูุงูุงุช (Cloudflare D1 + Drizzle)', done: true },
+  { title: 'ุงูุฃุฏูุงุฑ ูุงูุตูุงุญูุงุช', done: true },
+  { title: 'ุชุณุฌูู ุงูุฏุฎูู ูุณุฌู ุงูุชุฏููู', done: true },
+  { title: 'ุฑุจุท ูุงุนุฏุฉ ุจูุงูุงุช ุญููููุฉ ูุงููุดุฑ ุนูู Cloudflare', done: true },
+  { title: 'ุงูุนูู ุงูู…ุฑูุฒู ูู…ุญุงุฏุซุฉ ุงูุฃูุงู…ุฑ ุงูุนุฑุจูุฉ', done: true },
+  { title: 'ุงููููุงุก ุงูู…ุชุฎุตุตูู (8 ูููุงุก + ู…ูุณู)', done: true },
+  { title: 'ุฃุฏูุงุช ู…ุญุฏุฏุฉ ู…ุณุจููุง ุจุฏูู SQL ุญุฑ', done: true },
+  { title: 'ุณุฌู ุชุดุบููุงุช ุงููููุงุก ูุงูุชูููุฉ', done: true },
+  { title: 'ุชุบููุฑ ููู…ุฉ ุงูู…ุฑูุฑ', done: true },
+  { title: 'ุดุงุดุฉ ูุฑุงุฑ ุงูู…ูุงููุงุช (ูุจูู/ุฑูุถ)', done: true },
+  { title: 'ุณุฌู ุงูู…ุตุงุฏุฑ ูุณูุงุณุฉ robots ูุญุฏูุฏ ุงูู…ุนุฏู', done: true },
+  { title: 'ู…ุญุฑูุงุช ุงูุฌู…ุน: HDX GeoJSON ูWikidata ูุงุณุชูุฑุงุฏ CSV/Excel', done: true },
+  { title: 'ู…ุญุฑู ุงูุชุญูู ู…ู ุงูู…ุตุงุฏุฑ (ู…ุตุฏุฑ ูุงุญุฏ ุบูุฑ ู…ุชุญููุ ู…ุตุฏุฑุงู ู…ุชุญูู)', done: true },
+  { title: 'ูููู ุงูู…ูุงูุณูู (ุชุญููู ุงูู…ูุงูุณูู ูุงูุฃุณุนุงุฑ ุงูู…ูุดูุฑุฉ)', done: true },
+  { title: 'ูููู ุงูุชุดุงู ุงูุงุญุชูุงุฌุงุช (ูุฑุต ุจูุน ู…ุน ุฏุฑุฌุฉ ุซูุฉ)', done: true },
+  { title: 'ูููู ุงูู…ุชุงุจุนุฉ (ุฎุท ุงูู…ุจูุนุงุช ูุงูู…ุชุงุจุนุงุช)', done: true },
+  { title: 'ุตูุญุงุช ุงูู…ุคุณุณุงุช ูุงูุนู…ูุงุก ุงูู…ุญุชู…ููู ูุงููุฑุต', done: true },
+];
 
-const STATUS_LABELS: Record<string, string> = {
-  pending: 'ุจุงูุชุธุงุฑ ุงููุฑุงุฑ',
-  approved: 'ู…ูุงูู ุนููู'\,
-  rejected: 'ู…ุฑููุถ',ฐ(€อ•นะ่€fbวff#bจฐ(€…ฅฑ•่€f#bฯbฃf+fฐ)๔์()•แมฝษะ‘•…ีฑะ…อๅนีนัฅฝธ…อกฝ…ษ‘A…” ค์(€ฝนอะอ•ออฅฝธ€๔…Ý…ฅะษ•ลีฅษ•A•ษตฅออฅฝธ ฝ…ษู้ฅ•Üค์(€ฝนอะ‘€๔•ั ค์((€ฝนอะm…ีัฝต…ัฅฝนอt€๔…Ý…ฅะ‘(€€€€นอ•ฑ•ะก์(€€€€€ฅ่…ีัฝต…ัฅฝนฬนฅฐ(€€€€€น…ต”่…ีัฝต…ัฅฝนฬนน…ต”ฐ(€€€€€อั…ัีฬ่…ีัฝต…ัฅฝนฬนอั…ัีฬฐ(€€€€€ษีนอฝีนะ่…ีัฝต…ัฅฝนฬนษีนอฝีนะฐ(€€€€€ฑ…อัIีนะ่…ีัฝต…ัฅฝนฬนฑ…อัIีนะฐ(€€€๔ค(€€€€นษฝดก…ีัฝต…ัฅฝนฬค(€€€€นÝก•ษ”ก•ฤก…ีัฝต…ัฅฝนฬนั•น…นั%ฐอ•ออฅฝธนัฅคค์((€ฝนอะlฝีัษ•…กMั…ัฬt€๔…Ý…ฅะ‘(€€€€นอ•ฑ•ะก์(€€€€€ัฝั…ฐ่ฝีนะกฝีัษ•…ก5•ออ…•ฬนฅคฐ(€€€€€อ•นะ่อีดกฝีัษ•…กM•นะนอ•นะคฐ(€€€๔ค(€€€€นษฝดกฝีัษ•…ก5•ออ…•ฬค(€€€€นฑ•ั)ฝฅธกฝีัษ•…กM•นะฐ•ฤกฝีัษ•…กM•นะนฝีัษ•…ก5•ออ…•%ฐฝีัษ•…ก5•ออ…•ฬนฅคค(€€€€นÝก•ษ”ก•ฤกฝีัษ•…ก5•ออ…•ฬนั•น…นั%ฐอ•ออฅฝธนัฅคค(€€€€นษฝีม	ไ ค์((€ฝนอะlม•น‘ฅนฝีนะt€๔…Ý…ฅะ‘(€€€€นอ•ฑ•ะก์ฝีนะ่ฝีนะก…มมษฝู…ฑฬนฅค๔ค(€€€€นษฝดก…มมษฝู…ฑฬค(€€€€นÝก•ษ”ก•ฤก…มมษฝู…ฑฬนั•น…นั%ฐอ•ออฅฝธนัฅคค(€€€€นÝก•ษ”ก•ฤก…มมษฝู…ฑฬนอั…ัีฬฐ€ม•น‘ฅนคค์((€ษ•ัีษธ€ (€€€€๑‘ฅุฑ…ออ9…ต”๔ตเต…ีัผต…เตÜดัแฐอม…”ตไดุ๘(€€€€€€๑อ•ัฅฝธ๘(€€€€€€€€๑ ฤฑ…ออ9…ต”๔ั•แะดษแฐฝนะตฝฑั•แะตน…ูไดไภภ๛bfff#bffbbจ๐ฝ ฤ๘(€€€€€€€€๑ภฑ…ออ9…ต”๔ตะดศั•แะตอดฑ•…‘ฅนดุั•แะตฅนฌดิภภ๘(€€€€€€€€€fbbซf#bณbผb฿fbฃbbจff#bffbคfb็ffbคbทbff+f/bธ(€€€€€€€€€€๑อัษฝน๘bfbณbfff#bffbคbfb“bฏbวfbfbfbณff๐ฝอัษฝน๘bfff#bffbคbfbฃbฌbffbวf#bffbคfb็ffbคbทbff+f/bธ(€€€€€€€€๐ฝภ๘(€€€€€€๐ฝอ•ัฅฝธ๘((€€€€€€๑อ•ัฅฝธฑ…ออ9…ต”๔ษฅ…ภดะอด้ษฅตฝฑฬดศฑ้ษฅตฝฑฬดฬ๘(€€€€€€€€๑‘ฅุฑ…ออ9…ต”๔…ษภดิ๘(€€€€€€€€€€๑ ฬฑ…ออ9…ต”๔ั•แะตอดฝนะตอ•ตฅฝฑั•แะตฅนฌดิภภ๛bณbวbฯfbfff#bffbbจ๐ฝ ฬ๘(€€€€€€€€€€๑ภฑ…ออ9…ต”๔ตะดศั•แะดอแฐฝนะตฝฑั•แะตน…ูไดไภภ๘)ํ…ีัฝต…ัฅฝนฬนฑ•นัก๔๐ฝภ๘(€€€€€€€€€€๑ภฑ…ออ9…ต”๔ั•แะตแฬั•แะตฅนฌดิภภ๘(€€€€€€€€€€€ํ…ีัฝต…ัฅฝนฬนฅฑั•ศ กศค€๔๘ศนอั…ัีฬ€๔๔๔€…ัฅู”คนฑ•นัก๔f#bซbฯbณf+fbfff#bffbbจbffbฯf#bฟbค(€€€€€€€€€€๐ฝภ๘(€€€€€€€€๐ฝ‘ฅุ๘((€€€€€€€€๑‘ฅุฑ…ออ9…ต”๔…ษภดิ๘(€€€€€€€€€€๑ ฬฑ…ออ9…ต”๔ั•แะตอดฝนะตอ•ตฅฝฑั•แะตฅนฌดิภภ๛ถbวff#b๐ฝ ฬ๘(€€€€€€€€€€๑ภฑ…ออ9…ต”๔ตะดศั•แะดอแฐฝนะตฝฑั•แะต…•นะดÜภภ๘(€€€€€€€€€€€ํฝีัษ•…กMั…ัฬนัฝั…ฑ๔(€€€€€€€€€€๐ฝภ๘(€€€€€€€€€€๑ภฑ…ออ9…ต”๔ั•แะตแฬั•แะตฅนฌดิภภ๘(€€€€€€€€€€€ํฝีัษ•…กMั…ัฬนอ•นั๔ffb—bณbวbbb๋f+bฤbืbfbด(€€€€€€€€€€๐ฝภ๘(€€€€€€€€๐ฝ‘ฅุ๘((€€€€€€€€๑‘ฅุฑ…ออ9…ต”๔…ษภดิ๘(€€€€€€€€€€๑ ฬฑ…ออ9…ต”๔ั•แะตอดฝนะตอ•ตฅฝฑั•แะตฅนฌดิภภ๛ถbวf#bffbคbfb฿fb €๐ฝ ฬ๘(€€€€€€€€€€๑ภฑ…ออ9…ต”๔ตะดศั•แะดอแฐฝนะตฝฑั•แะต…•นะดÜภภ๘(€€€€€€€€€€€ํม•น‘ฅนฝีนั๔(€€€€€€€€€€๐ฝภ๘(€€€€€€€€€€๑ภฑ…ออ9…ต”๔ั•แะตแฬั•แะตฅนฌดิภภ๘(€€€€€€€€€€€f#bซbฯbณf+fbfff#bffbbจbfb฿fb ffbbซbฯbณf(€€€€€€€€€€๐ฝภ๘(€€€€€€€€๐ฝ‘ฅุ๘(€€€€€€๐ฝอ•ัฅฝธ๘(€€€€๐ฝ‘ฅุ๘(€€ค์)๔(
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ denied?: string }>;
+}) {
+  const session = await requireSession();
+  const { denied } = await searchParams;
+  const permissions = permissionsFor(session.role);
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      {denied ? (
+        <p role="alert" className="alert-warning">
+          ูุง ุชู…ูู ุตูุงุญูุฉ ุงููุตูู ุฅูู ุงูุตูุญุฉ ุงูู…ุทููุจุฉ.
+        </p>
+      ) : null}
+
+      <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-l from-navy-950 via-navy-900 to-[#0e4f5c] px-6 py-7 text-white shadow-card-lg sm:px-8">
+        <div aria-hidden="true" className="pointer-events-none absolute -top-20 -start-16 h-56 w-56 rounded-full bg-brand-500/25 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -end-10 h-56 w-56 rounded-full bg-accent-500/15 blur-3xl" />
+        <div className="relative">
+          <span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-medium text-brand-50">
+            ู…ุฏุงุฑ SCHOOL โ€” Madar Intelligence
+          </span>
+          <h1 className="mt-3 text-2xl font-bold sm:text-3xl">ููุญุฉ ุงูููุงุฏุฉ</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/75">
+            ู…ุฑุญุจูุง ุจู ูู ู…ุณุงุญุฉ ุงูุนู…ู. ูุฐู ุงูุตูุญุฉ ุชุนุฑุถ ุญุงูุฉ ู…ุณุงุญุฉ ุงูุนู…ู.
+          </p>
+        </div>
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-3">
+        <div className="card p-5">
+          <div className="text-xs text-ink-500">ุงูุฏูุฑ</div>
+          <div className="mt-1 text-lg font-bold text-navy-900">{ROLE_LABELS[session.role]}</div>
+          <div className="mt-1 text-xs text-ink-500">ุชููุฑุถ ุงูุตูุงุญูุงุช ูู ุงูุฎุงุฏู…</div>
+        </div>
+        <div className="card p-5">
+          <div className="text-xs text-ink-500">ู…ุณุงุญุฉ ุงูุนู…ู</div>
+          <div className="mt-1.5 inline-block max-w-full truncate rounded-lg bg-soft px-2 py-1 font-mono text-[11px] text-ink-700" dir="ltr">
+            {session.tid}
+          </div>
+          <div className="mt-2 text-xs text-ink-500">ู…ุณุชููุฉ ุนู ูุธุงู… ู…ุฏุงุฑ School</div>
+        </div>
+        <div className="card p-5">
+          <div className="text-xs text-ink-500">ุนุฏุฏ ุงูุตูุงุญูุงุช</div>
+          <div className="mt-1 text-lg font-bold text-navy-900">{permissions.length}</div>
+          <div className="mt-1 text-xs text-ink-500">
+            {can(session.role, 'agents:run') ? 'ูู…ููู ุชุดุบูู ุงููููุงุก' : 'ุชุดุบูู ุงููููุงุก ุบูุฑ ู…ุชุงุญ ูุฏูุฑู'}
+          </div>
+        </div>
+      </section>
+
+      <section className="card p-6">
+        <h2 className="mb-4 text-lg font-bold text-navy-900">ุญุงูุฉ ุงูู…ุฑุงุญู</h2>
+        <ul className="grid gap-2.5 sm:grid-cols-2">
+          {STAGE_ITEMS.map((item) => (
+            <li key={item.title} className="flex items-center gap-2.5 rounded-xl bg-soft/70 px-3 py-2 text-sm">
+              <span
+                className={
+                  item.done
+                    ? 'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-700'
+                    : 'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-50 text-xs font-bold text-accent-700'
+                }
+              >
+                {item.done ? 'โ“' : 'โ€ฆ'}
+              </span>
+              <span className={item.done ? 'text-ink-900' : 'text-ink-500'}>{item.title}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="grid gap-4 md:grid-cols-2">
+        <div className="card p-6">
+          <h2 className="mb-2 text-lg font-bold text-navy-900">ุงูุนูู ุงูู…ุฑูุฒู</h2>
+          <p className="text-sm leading-6 text-ink-500">
+            {can(session.role, 'agents:run')
+              ? 'ุงูุชุญ ุตูุญุฉ ยซุงูุนูู ุงูู…ุฑูุฒูยป ู…ู ุงููุงุฆู…ุฉ ูุงูุชุจ ุฃู…ุฑู ุจุงูุนุฑุจูุฉ (ู…ุซุงู: ยซุฃุนุทูู ุชูุฑูุฑูุง ุนู ูุถุน ุงูุจูุงูุงุชยป).'
+              : 'ุชุดุบูู ุงููููุงุก ู…ุชุงุญ ูุฃุฏูุงุฑ ุงูู…ุงูู ูุงูู…ุฏูุฑ ูุงูู…ุญูู.'}
+          </p>
+          {can(session.role, 'agents:run') ? (
+            <a href="/dashboard/brain" className="mt-3 inline-block text-sm font-semibold text-brand-600 hover:text-brand-700">
+              ูุชุญ ุงูุนูู ุงูู…ุฑูุฒู โ
+            </a>
+          ) : null}
+        </div>
+
+        <div className="card p-6">
+          <h2 className="mb-2 text-lg font-bold text-navy-900">ู…ุตุงุฏุฑ ุงูุจูุงูุงุช ูุงูู…ูุงููุงุช</h2>
+          <p className="text-sm leading-6 text-ink-500">
+            {can(session.role, 'sources:manage')
+              ? 'ุงูุชุญ ยซู…ุตุงุฏุฑ ุงูุจูุงูุงุชยป ูุชุดุบูู HDX ูWikidata ูุฑูุน ู…ูู CSV/Excel. ูุงูุชุญ ยซุงูู…ูุงููุงุชยป ููุจูู ุฃู ุฑูุถ ุงูู…ุณูุฏุงุชุ ูยซุชุบููุฑ ููู…ุฉ ุงูู…ุฑูุฑยป ูุชุบููุฑ ููู…ุฉ ู…ุฑูุฑู.'
+              : 'ุงูู…ุตุงุฏุฑ ูุงูู…ูุงููุงุช ู…ุชุงุญุฉ ูุฃุฏูุงุฑ ุงูู…ุงูู ูุงูู…ุฏูุฑ ูุงูู…ุญูู. ูู…ููู ุชุบููุฑ ููู…ุฉ ู…ุฑูุฑู ู…ู ยซุชุบููุฑ ููู…ุฉ ุงูู…ุฑูุฑยป.'}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold">
+            {can(session.role, 'sources:manage') ? (
+              <a href="/dashboard/sources" className="text-brand-600 hover:text-brand-700">
+                ู…ุตุงุฏุฑ ุงูุจูุงูุงุช โ
+              </a>
+            ) : null}
+            {can(session.role, 'approvals:decide') ? (
+              <a href="/dashboard/approvals" className="text-brand-600 hover:text-brand-700">
+                ุงูู…ูุงููุงุช โ
+              </a>
+            ) : null}
+            <a href="/dashboard/account" className="text-brand-600 hover:text-brand-700">
+              ุชุบููุฑ ููู…ุฉ ุงูู…ุฑูุฑ โ
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section className="card p-6">
+        <h2 className="mb-3 text-lg font-bold text-navy-900">ุตูุงุญูุงุชู</h2>
+        <div className="flex flex-wrap gap-2">
+          {permissions.map((p) => (
+            <span
+              key={p}
+              dir="ltr"
+              className="rounded-full border border-brand-100 bg-brand-50 px-3 py-1 font-mono text-xs text-brand-700"
+            >
+              {p}
+            </span>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -1,15 +1,89 @@
 'use client';
 
-import { useState, useEffect, callback } from 'react';
+import { useEffect, useRef } from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import link from 'next/link';
 
-// NAV_SECTIONS and isActive are duplicated in nav.tsx for the server component.
+const NAV_SECTIONS: Array<{ label: string; href: string | null }> = [
+  { label: 'Ø§Ù„Ø¹Ù‚Ù„ Ø§Ù„Ù…Ø±ÙƒØ²ÙŠ', href: '/dashboard/brain' },
+  { label: 'Ù„ÙˆØ­Ø© Ø§Ù„Ù‚ÙŠØ§Ø¯Ø©', href: '/dashboard' },
+  { label: 'Ø§Ù„Ù…ÙˆØ§ÙÙ‚Ø§Øª', href: '/dashboard/approvals' },
+  { label: 'Ø§Ù„Ù…Ø¤Ø³Ø³Ø§Øª', href: '/dashboard/institutions' },
+  { label: 'Ø§Ù„Ø¹Ù…Ù„Ø§Ø¡ Ø§Ù„Ù…Ø­ØªÙ…Ù„ÙˆÙ†', href: '/dashboard/leads' },
+  { label: 'Ø§Ù„Ù…Ù†Ø§ÙØ³ÙˆÙ†', href: null },
+  { label: 'Ø§Ù„ÙØ±Øµ', href: '/dashboard/opportunities' },
+  { label: 'Ø§Ù„Ù…Ø¨ÙŠØ¹Ø§Øª ÙˆØ§Ù„Ù…ØªØ§Ø¨Ø¹Ø©', href: null },
+  { label: 'Ø§Ù„ØªÙ‚Ø§Ø±ÙŠØ± ÙˆØ§Ù„ØªØ­Ù„ÙŠÙ„Ø§Øª', href: null },
+  { label: 'Ø§Ù„ÙˆÙƒÙ„Ø§Ø¡ ÙˆØ§Ù„Ù…Ù‡Ø§Ù…', href: null },
+  { label: 'Ù…ØµØ§Ø¯Ø± Ø§Ù„Ø¨ÙŠØ§Ù†Ø§Øª', href: '/dashboard/sources' },
+  { label: 'ØªØºÙŠÙŠØ± ÙƒÙ„Ù…Ø© Ø§Ù„Ù…Ø±ÙˆØ±', href: '/dashboard/account' },
+  { label: 'Ø§Ù„Ø¥Ø¹Ø¯Ø§Ø¯Ø§Øª ÙˆØ§Ù„ØªÙƒØ§Ù„ÙŠÙ', href: null },
+];
 
-const USER_NAV_SECTIONS = [
-  { label: 'Ø§Ù„Ù…ÙˆØ§ÙÙ‚Ø§Øª', href: '/dashboard' },
-  { label: 'Ù‡ÙŠØ±Ø§Ø§, href: '/dashboard/brain' },
-  { label: 'Ù…Ø³Ø§Ù„Ø©', href: '/dashboard/approvals' },
-  { label: 'Ù‚Ø±Ø§Ø± Ø§Ù„Ù…ÙˆØ§ÙÙ‚Ø§Øª)', href: '/dashboard/sources' },
-  { label: 'Ù…Ø±ÙˆØªØ§Ù‡', href: '/dashboard/reports' },
-  { label: 'Ù…Ø±ÙÙˆØ¶',œ°¡É•˜è€œ½‘…Í¡‰½…É½Í•ÑÑ¥¹Ìœô°(€ì±…‰•°è€Ÿffff#bŸffbŸb¨œ°¡É•˜è€œ½‘…Í¡‰½…É½…½Õ¹Ðœô°)tì()™Õ¹Ñ¥½¸¥ÍÑ¥Ù”¡Á…Ñ¡¹…µ”èÍÑÉ¥¹œ°¡É•˜èÍÑÉ¥¹œ¤è‰½½±•…¸ì(€¥˜€¡¡É•˜€ôôô€œ½‘…Í¡‰½…Éœ¤É•ÑÕÉ¸Á…Ñ¡¹…µ”€ôôô€œ½‘…Í¡‰½…ÉœñðÁ…Ñ¡¹…µ”€ôôô€œ½‘…Í¡‰½…É¼œì(€É•ÑÕÉ¸Á…Ñ¡¹…µ”€ôôô¡É•˜ñðÁ…Ñ¡¹…µ”¹ÍÑ…ÉÑÍ]¥Ñ ¡€‘í¡É•˜ô½€¤ì)ô()•áÁ½ÉÐ™Õ¹Ñ¥½¸9…Ù1¥ÍÐ¡ì½¹9…Ù¥…Ñ”ôèì½¹9…Ù¥…Ñ”üè€ ¤€ôøÙ½¥ô¤ì(€½¹ÍÐÁ…Ñ¡¹…µ”€ôÕÍ•A…Ñ¡¹…µ” ¤ì(€É•ÑÕÉ¸€ (€€€€ðø(€€€€€íUMI}9Y}MQ%=9L¹µ…À ¡¥Ñ•´¤€ôø(€€€€€€€¥Ñ•´¹¡É•˜€ü€ (€€€€€€€€€€ñ1¥¹¬(€€€€€€€€€€€­•äõí¥Ñ•´¹±…‰•±ô(€€€€€€€€€€€¡É•˜õí¥Ñ•´¹¡É•™ô(€€€€€€€€€€€½¹±¥¬õí½¹9…Ù¥…Ñ•ô(€€€€€€€€€€€…É¥„µÕÉÉ•¹Ðõí¥ÍÑ¥Ù”¡Á…Ñ¡¹…µ”°¥Ñ•´¹¡É•˜¤€ü€Á…”œ€èÕ¹‘•™¥¹•‘ô(€€€€€€€€€€€±…ÍÍ9…µ”õì(€€€€€€€€€€€€€¥ÍÑ¥Ù”¡Á…Ñ¡¹…µ”°¥Ñ•´¹¡É•˜¤(€€€€€€€€€€€€€€€€ü€‰±½¬É½Õ¹‘•µá°‰œµ¹…Ùä´äÀÀÁà´ÌÁä´È¸ÔÑ•áÐµÍ´™½¹ÐµÍ•µ¥‰½±Ñ•áÐµÝ¡¥Ñ”Í¡…‘½ÜµlÁ|áÁá|ÄáÁá|´ÄÁÁá}É‰„ ÈÈ°ÌØ°ÜÐ°À¸Ü¥tœ(€€€€€€€€€€€€€€€€è€‰±½¬É½Õ¹‘•µá°Áà´ÌÁä´È¸ÔÑ•áÐµÍ´™½¹Ðµµ•‘¥Õ´Ñ•áÐµ¥¹¬´ÜÀÀÑÉ…¹Í¥Ñ¥½¸¡½Ù•Èé‰œµÍ½™Ð¡½Ù•ÈéÑ•áÐµ¹…Ùä´äÀÀœ(€€€€€€€€€€€ô(€€€€€€€€€€ø(€€€€€€€€€€€í¥Ñ•´¹±…‰•±ô(€€€€€€€€€€ð½1¥¹¬ø(€€€€€€€€¤€è€ (€€€€€€€€€€ñ‘¥Ø(€€€€€€€€€€€­•äõí¥Ñ•´¹±…‰•±ô(€€€€€€€€€€€±…ÍÍ9…µ”ô‰™±•à¥Ñ•µÌµ•¹Ñ•È©ÕÍÑ¥™äµ‰•ÑÝ••¸É½Õ¹‘•µá°Áà´ÌÁä´È¸ÔÑ•áÐµÍ´Ñ•áÐµ¥¹¬´ÔÀÀˆ(€€€€€€€€€€ø(€€€€€€€€€€€€ñÍÁ…¸ùí¥Ñ•´¹±…‰•±ôð½ÍÁ…¸ø(€€€€€€€€€€€€ñÍÁ…¸±…ÍÍ9…µ”ô‰É½Õ¹‘•µ™Õ±°‰œµÍ½™ÐÁà´ÈÁä´À¸ÔÑ•áÐµlÄÁÁát™½¹Ðµµ•‘¥Õ´Ñ•áÐµ¥¹¬´ÔÀÀˆûfbŸb·ff/bœð½ÍÁ…¸ø(€€€€€€€€€€ð½‘¥Øø(€€€€€€€€¤°(€€€€€€¥ô(€€€€ð¼ø(€€¤ì)ô()•áÁ½ÉÐ™Õ¹Ñ¥½¸5½‰¥±•5•¹Ô ¤ì(€½¹ÍÐÁ…Ñ¡¹…µ”€ôÕÍ•A…Ñ¡¹…µ” ¤ì(€½¹ÍÐÉ•˜€ôÕÍ•I•˜ñ!Q51•Ñ…¥±Í±•µ•¹Ðø¡¹Õ±°¤ì((€ÕÍ•™™•Ð  ¤€ôøì(€€€¥˜€¡É•˜¹ÕÉÉ•¹Ð¤É•˜¹ÕÉÉ•¹Ð¹½Á•¸€ô™…±Í”ì(€ô°mÁ…Ñ¡¹…µ•t¤ì((€½¹ÍÐ±½Í”€ô€ ¤€ôøì(€€€¥˜€¡É•˜¹ÕÉÉ•¹Ð¤É•˜¹ÕÉÉ•¹Ð¹½Á•¸€ô™…±Í”ì(€ôì((€É•ÑÕÉ¸€ (€€€€ñ‘•Ñ…¥±ÌÉ•˜õíÉ•™ô±…ÍÍ9…µ”ô‰É½ÕÀˆø(€€€€€€ñÍÕµµ…Éä(€€€€€€€…É¥„µ±…‰•°ô‹bŸffbŸb›fb¤ˆ(€€€€€€€±…ÍÍ9…µ”ô‰™±•àÕÉÍ½ÈµÁ½¥¹Ñ•È±¥ÍÐµ¹½¹”¥Ñ•µÌµ•¹Ñ•È…À´Ä¸ÔÉ½Õ¹‘•µá°‰½É‘•È‰½É‘•Èµ±¥¹”´È‰œµÝ¡¥Ñ”Áà´ÌÁä´ÈÑ•áÐµÍ´™½¹Ðµµ•‘¥Õ´Ñ•áÐµ¥¹¬´ÜÀÀÍ•±•Ðµ¹½¹”l˜èèµÝ•‰­¥Ðµ‘•Ñ…¥±Ìµµ…É­•Été¡¥‘‘•¸ˆ(€€€€€€ø(€€€€€€€€ñÍÙœÝ¥‘Ñ ôˆÄØˆ¡•¥¡ÐôˆÄØˆÙ¥•Ý	½àôˆÀ€À€ÄØ€ÄØˆ™¥±°ô‰¹½¹”ˆ…É¥„µ¡¥‘‘•¸ô‰ÑÉÕ”ˆø(€€€€€€€€€€ñÁ…Ñ ô‰4È€Ñ ÄÉ4È€á ÄÉ4È€ÄÉ ÄÈˆÍÑÉ½­”ô‰ÕÉÉ•¹Ñ½±½ÈˆÍÑÉ½­•]¥‘Ñ ôˆÄ¸ØˆÍÑÉ½­•1¥¹•…Àô‰É½Õ¹ˆ€¼ø(€€€€€€€€ð½ÍÙœø(€€€€€€€ƒbŸffbŸb›fb¤(€€€€€€ð½ÍÕµµ…Éäø(€€€€€€ñ¹…Ø±…ÍÍ9…µ”ô‰…‰Í½±ÕÑ”¥¹Í•Ðµà´ÌÑ½Àµ™Õ±°è´ÌÀµÐ´Èµ…àµ µlÜÁÙ¡tÍÁ…”µä´Ä½Ù•É™±½Üµäµ…ÕÑ¼É½Õ¹‘•µlÄáÁát‰½É‘•È‰½É‘•Èµ±¥¹”‰œµÝ¡¥Ñ”À´ÌÍ¡…‘½Üµ…Éµ±œˆø(€€€€€€€€ñ9…Ù1¥ÍÐ½¹9…Ù¥…Ñ”õí±½Í•ô€¼ø(€€€€€€ð½¹…Øø(€€€€ð½‘•Ñ…¥±Ìø(€€¤ì)ô(
+function isActive(pathname: string, href: string): boolean {
+  if (href === '/dashboard') return pathname === '/dashboard' || pathname === '/dashboard/';
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function NavList({ onNavigate }: { onNavigate?: () => void }) {
+  const pathname = usePathname();
+  return (
+    <>
+      {NAV_SECTIONS.map((item) =>
+        item.href ? (
+          <Link
+            key={item.label}
+            href={item.href}
+            onClick={onNavigate}
+            aria-current={isActive(pathname, item.href) ? 'page' : undefined}
+            className={
+              isActive(pathname, item.href)
+                ? 'block rounded-xl bg-navy-900 px-3 py-2.5 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_rgba(22,36,74,0.7)]'
+                : 'block rounded-xl px-3 py-2.5 text-sm font-medium text-ink-700 transition hover:bg-soft hover:text-navy-900'
+            }
+          >
+            {item.label}
+          </Link>
+        ) : (
+          <div
+            key={item.label}
+            className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm text-ink-500"
+          >
+            <span>{item.label}</span>
+            <span className="rounded-full bg-soft px-2 py-0.5 text-[10px] font-medium text-ink-500">Ù„Ø§Ø­Ù‚Ù‹Ø§</span>
+          </div>
+        ),
+      )}
+    </>
+  );
+}
+
+export function MobileMenu() {
+  const pathname = usePathname();
+  const ref = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    if (ref.current) ref.current.open = false;
+  }, [pathname]);
+
+  const close = () => {
+    if (ref.current) ref.current.open = false;
+  };
+
+  return (
+    <details ref={ref} className="group">
+      <summary
+        aria-label="Ø§Ù„Ù‚Ø§Ø¦Ù…Ø©"
+        className="flex cursor-pointer list-none items-center gap-1.5 rounded-xl border border-line-2 bg-white px-3 py-2 text-sm font-medium text-ink-700 select-none [&::-webkit-details-marker]:hidden"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+        Ø§Ù„Ù‚Ø§Ø¦Ù…Ø©
+      </summary>
+      <nav className="absolute inset-x-3 top-full z-30 mt-2 max-h-[70vh] space-y-1 overflow-y-auto rounded-[18px] border border-line bg-white p-3 shadow-card-lg">
+        <NavList onNavigate={close} />
+      </nav>
+    </details>
+  );
+}
