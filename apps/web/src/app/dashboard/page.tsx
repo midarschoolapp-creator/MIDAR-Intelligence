@@ -1,28 +1,44 @@
 import type { Metadata } from 'next';
 import { permissionsFor, ROLE_LABELS, can } from '@madar/core';
 import { requireSession } from '@/lib/auth';
+import { getDb } from '@/lib/db';
+import { getDashboardData } from '@/lib/queries';
 
 export const metadata: Metadata = { title: 'لوحة القيادة — Madar Intelligence' };
+export const dynamic = 'force-dynamic';
 
-const STAGE_ITEMS = [
-  { title: 'هيكل المشروع المستقل', done: true },
-  { title: 'مخطط قاعدة البيانات (Cloudflare D1 + Drizzle)', done: true },
-  { title: 'الأدوار والصلاحيات', done: true },
-  { title: 'تسجيل الدخول وسجل التدقيق', done: true },
-  { title: 'ربط قاعدة بيانات حقيقية والنشر على Cloudflare', done: true },
-  { title: 'العقل المركزي ومحادثة الأوامر العربية', done: true },
-  { title: 'الوكلاء المتخصصون (5 وكلاء + منسق)', done: true },
-  { title: 'أدوات محددة مسبقًا بدون SQL حر', done: true },
-  { title: 'سجل تشغيلات الوكلاء والتكلفة', done: true },
-  { title: 'محركات جمع المصادر وسياسة robots وحدود المعدل', done: true },
-  { title: 'استيراد CSV/Excel يدوي مع معاينة قبل الاستيراد', done: true },
-  { title: 'محرك التحقق: دمج التكرار ودرجة الثقة والتعارضات', done: true },
-  { title: 'اختبار على محافظة واحدة وتقرير تغطية صادق', done: true },
-  { title: 'ملفات المؤسسات في الواجهة مع الحقائق ومصادرها', done: true },
-  { title: 'درجة ملاءمة قابلة للتفسير (madar-fit-v1) بأسباب وأدلة', done: true },
-  { title: 'احتياجات محتملة وفرص مقترحة موسومة كاستنتاج', done: true },
-  { title: 'اختبار التحليل على مؤسسات حقيقية', done: true },
+const STAGE_LABELS: Array<[string, string]> = [
+  ['new', 'جديد'],
+  ['qualified', 'مؤهل'],
+  ['contacted', 'تم التواصل'],
+  ['meeting', 'اجتماع'],
+  ['proposal', 'عرض سعر'],
+  ['won', 'فاز'],
+  ['lost', 'خسر'],
 ];
+
+const PHASES = [
+  { title: 'هيكل المشروع وقاعدة البيانات والصلاحيات والدخول', done: true },
+  { title: 'العقل المركزي ومحادثة الأوامر العربية والوكلاء', done: true },
+  { title: 'محركات جمع المصادر والتحقق من البيانات', done: true },
+  { title: 'ملفات المؤسسات وتحليل الفرص ودرجة الملاءمة', done: true },
+  { title: 'لوحة القيادة وإدارة العملاء والمبيعات والموافقات', done: true },
+  { title: 'التشغيل التجريبي على نطاق صغير في اليمن', done: false },
+  { title: 'تحسين الأداء والتكاليف والتوسع لقطاع ثانٍ', done: false },
+];
+
+function Bar({ label, value, max }: { label: string; value: number; max: number }) {
+  const width = max > 0 ? Math.max(4, Math.round((value / max) * 100)) : 0;
+  return (
+    <div className="flex items-center gap-3 text-xs">
+      <span className="w-28 shrink-0 truncate text-ink-700">{label}</span>
+      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-black/5">
+        <div className="h-full rounded-full bg-brand-500" style={{ width: `${width}%` }} />
+      </div>
+      <span className="w-8 text-left font-semibold text-ink-900">{value}</span>
+    </div>
+  );
+}
 
 export default async function DashboardPage({
   searchParams,
@@ -32,9 +48,24 @@ export default async function DashboardPage({
   const session = await requireSession();
   const { denied } = await searchParams;
   const permissions = permissionsFor(session.role);
+  const data = await getDashboardData(getDb(), session.tid);
+  const leadsTotal = Object.values(data.stages).reduce((a, b) => a + b, 0);
+  const maxGov = data.orgs.byGovernorate[0]?.n ?? 0;
+  const maxType = data.orgs.byType[0]?.n ?? 0;
+
+  const kpis: Array<{ label: string; value: string | number; hint: string; href?: string }> = [
+    { label: 'مؤسسات حقيقية', value: data.orgs.real, hint: `تجريبية: ${data.orgs.sample}`, href: '/dashboard/institutions' },
+    { label: 'منها محلَّلة', value: data.orgs.scoredOrgs, hint: 'لها درجة ملاءمة محفوظة', href: '/dashboard/institutions' },
+    { label: 'أدلة موثّقة', value: data.assertions.verified, hint: `غير موثّقة: ${data.assertions.unverified}`, href: '/dashboard/reports' },
+    { label: 'تعارضات للمراجعة', value: data.assertions.conflict + data.assertions.needsReview, hint: 'تحتاج قرارًا بشريًا', href: '/dashboard/reports' },
+    { label: 'فرص مقترحة', value: data.opportunities, hint: 'استنتاجات تحتاج تحققًا', href: '/dashboard/opportunities' },
+    { label: 'عملاء في الخط', value: leadsTotal, hint: `موافقات معلّقة: ${data.pendingApprovals}`, href: '/dashboard/leads' },
+    { label: 'مصادر مسجلة', value: data.sources, hint: 'HDX وWikidata ويدوي', href: '/dashboard/sources' },
+    { label: 'التكلفة الإجمالية', value: `${data.totalCostUsd.toFixed(2)}$`, hint: 'الخطة المجانية فقط' },
+  ];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
+    <div className="mx-auto max-w-6xl space-y-8">
       {denied ? (
         <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           لا تملك صلاحية الوصول إلى الصفحة المطلوبة.
@@ -44,42 +75,139 @@ export default async function DashboardPage({
       <section>
         <h1 className="text-2xl font-bold text-ink-900">لوحة القيادة</h1>
         <p className="mt-2 text-sm text-ink-500">
-          مرحبًا بك في مساحة العمل. هذه الصفحة تعرض حالة مشروع Madar Intelligence (المرحلة الخامسة مكتملة).
+          مرحبًا {ROLE_LABELS[session.role]}. هذه نظرة على بيانات مساحة العمل الحقيقية؛ الأرقام تعكس ما هو مسجل في
+          قاعدة البيانات فقط ولا تتضمن تقديرات.
         </p>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-black/5 bg-white p-5">
-          <div className="text-xs text-ink-500">الدور</div>
-          <div className="mt-1 text-lg font-bold text-ink-900">{ROLE_LABELS[session.role]}</div>
-          <div className="mt-1 text-xs text-ink-500">تُفرض الصلاحيات في الخادم</div>
-        </div>
-        <div className="rounded-2xl border border-black/5 bg-white p-5">
-          <div className="text-xs text-ink-500">مساحة العمل</div>
-          <div className="mt-1 font-mono text-xs text-ink-900" dir="ltr">
-            {session.tid}
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {kpis.map((k) => (
+          <div key={k.label} className="rounded-2xl border border-black/5 bg-white p-5">
+            <div className="text-xs text-ink-500">{k.label}</div>
+            <div className="mt-1 text-2xl font-bold text-ink-900">{k.value}</div>
+            <div className="mt-1 text-[11px] leading-4 text-ink-500">{k.hint}</div>
+            {k.href ? (
+              <a href={k.href} className="mt-2 inline-block text-xs font-semibold text-brand-700 hover:underline">
+                عرض ←
+              </a>
+            ) : null}
           </div>
-          <div className="mt-1 text-xs text-ink-500">مستقلة عن مدار School</div>
-        </div>
-        <div className="rounded-2xl border border-black/5 bg-white p-5">
-          <div className="text-xs text-ink-500">عدد الصلاحيات</div>
-          <div className="mt-1 text-lg font-bold text-ink-900">{permissions.length}</div>
-          <div className="mt-1 text-xs text-ink-500">
-            {can(session.role, 'agents:run') ? 'يمكنك تشغيل الوكلاء' : 'تشغيل الوكلاء غير متاح لدورك'}
-          </div>
+        ))}
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl border border-black/5 bg-white p-6">
+          <h2 className="text-lg font-bold text-ink-900">خط المبيعات</h2>
+          <p className="mt-1 text-xs text-ink-500">توزيع العملاء المحتملين على المراحل.</p>
+          {leadsTotal === 0 ? (
+            <p className="mt-4 text-sm text-ink-500">لا يوجد عملاء في الخط بعد. أضف مؤسسة من صفحة العملاء المحتملين.</p>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {STAGE_LABELS.map(([key, label]) => (
+                <Bar key={key} label={label} value={data.stages[key] ?? 0} max={Math.max(1, leadsTotal)} />
+              ))}
+            </div>
+          )}
+          <a href="/dashboard/leads" className="mt-4 inline-block text-sm font-semibold text-brand-700 hover:underline">
+            إدارة العملاء المحتملين ←
+          </a>
+        </section>
+
+        <section className="rounded-2xl border border-black/5 bg-white p-6">
+          <h2 className="text-lg font-bold text-ink-900">التوزيع الجغرافي (مؤسسات حقيقية)</h2>
+          {data.orgs.byGovernorate.length === 0 ? (
+            <p className="mt-4 text-sm text-ink-500">لا توجد مؤسسات حقيقية بعد.</p>
+          ) : (
+            <div className="mt-4 max-h-64 space-y-2.5 overflow-y-auto pe-1">
+              {data.orgs.byGovernorate.slice(0, 12).map((g) => (
+                <Bar key={g.key} label={g.key} value={g.n} max={maxGov} />
+              ))}
+            </div>
+          )}
+          <p className="mt-3 text-[11px] leading-5 text-ink-500">
+            هذا رسم بياني بسيط للتغطية بحسب المحافظة، وليس خريطة جغرافية. المصادر الحالية لا تغطي كل المديريات.
+          </p>
+        </section>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl border border-black/5 bg-white p-6">
+          <h2 className="text-lg font-bold text-ink-900">المؤسسات حسب النوع</h2>
+          {data.orgs.byType.length === 0 ? (
+            <p className="mt-4 text-sm text-ink-500">لا توجد مؤسسات حقيقية بعد.</p>
+          ) : (
+            <div className="mt-4 space-y-2.5">
+              {data.orgs.byType.map((t) => (
+                <Bar key={t.key} label={t.key} value={t.n} max={maxType} />
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-2xl border border-black/5 bg-white p-6">
+          <h2 className="text-lg font-bold text-ink-900">آخر تشغيلات المصادر</h2>
+          {data.recentRuns.length === 0 ? (
+            <p className="mt-4 text-sm text-ink-500">لا توجد تشغيلات بعد.</p>
+          ) : (
+            <ul className="mt-4 space-y-2 text-xs">
+              {data.recentRuns.map((r, i) => (
+                <li key={`${r.startedAt}-${i}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface px-3 py-2">
+                  <span className="font-mono text-[11px] text-ink-700" dir="ltr">
+                    {r.adapterId}
+                  </span>
+                  <span className="text-ink-500">
+                    قرأ {r.recordsSeen} — جديد {r.recordsCreated} —{' '}
+                    <span className={r.status === 'succeeded' ? 'text-brand-700' : 'text-red-700'}>
+                      {r.status === 'succeeded' ? 'نجح' : r.status === 'failed' ? 'فشل' : r.status}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <a href="/dashboard/sources" className="mt-4 inline-block text-sm font-semibold text-brand-700 hover:underline">
+            مصادر البيانات ←
+          </a>
+        </section>
+      </div>
+
+      <section className="rounded-2xl border border-black/5 bg-white p-6">
+        <h2 className="mb-4 text-lg font-bold text-ink-900">روابط سريعة</h2>
+        <div className="flex flex-wrap gap-2 text-sm">
+          {[
+            ['العقل المركزي', '/dashboard/brain'],
+            ['المؤسسات', '/dashboard/institutions'],
+            ['العملاء المحتملون', '/dashboard/leads'],
+            ['الفرص', '/dashboard/opportunities'],
+            ['الموافقات', '/dashboard/approvals'],
+            ['المنافسون', '/dashboard/competitors'],
+            ['التقارير', '/dashboard/reports'],
+            ['الوكلاء والمهام', '/dashboard/agents'],
+            ['مصادر البيانات', '/dashboard/sources'],
+            ['البحث', '/dashboard/search'],
+            ['الحساب', '/dashboard/account'],
+          ].map(([label, href]) => (
+            <a
+              key={href}
+              href={href}
+              className="rounded-lg border border-brand-100 bg-brand-50 px-3 py-1.5 font-semibold text-brand-700 hover:bg-brand-100"
+            >
+              {label}
+            </a>
+          ))}
         </div>
       </section>
 
       <section className="rounded-2xl border border-black/5 bg-white p-6">
         <h2 className="mb-4 text-lg font-bold text-ink-900">حالة المراحل</h2>
         <ul className="space-y-3">
-          {STAGE_ITEMS.map((item) => (
+          {PHASES.map((item) => (
             <li key={item.title} className="flex items-center gap-3 text-sm">
               <span
                 className={
                   item.done
-                    ? 'flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-700'
-                    : 'flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 text-amber-700'
+                    ? 'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700'
+                    : 'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700'
                 }
               >
                 {item.done ? '✓' : '…'}
@@ -88,46 +216,10 @@ export default async function DashboardPage({
             </li>
           ))}
         </ul>
-      </section>
-
-      <section className="rounded-2xl border border-black/5 bg-white p-6">
-        <h2 className="mb-2 text-lg font-bold text-ink-900">العقل المركزي ومصادر البيانات</h2>
-        <p className="text-sm leading-6 text-ink-500">
-          {can(session.role, 'agents:run')
-            ? 'افتح «العقل المركزي» واكتب أمرك بالعربية (مثال: «أعطني تقريرًا عن وضع البيانات»). ولجلب مؤسسات حقيقية من HDX أو Wikidata أو من ملف، افتح «مصادر البيانات».'
-            : 'تشغيل الوكلاء متاح لأدوار المالك والمدير والمحلل.'}
+        <p className="mt-4 text-xs leading-6 text-ink-500">
+          دورك: {ROLE_LABELS[session.role]} — عدد صلاحياتك: {permissions.length}
+          {can(session.role, 'agents:run') ? ' — يمكنك تشغيل الوكلاء' : ''}.
         </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {can(session.role, 'sources:manage') ? (
-            <a
-              href="/dashboard/sources"
-              className="inline-block rounded-lg border border-brand-100 bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-100"
-            >
-              فتح مصادر البيانات
-            </a>
-          ) : null}
-          <a
-            href="/dashboard/institutions"
-            className="inline-block rounded-lg border border-brand-100 bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-100"
-          >
-            فتح المؤسسات
-          </a>
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-black/5 bg-white p-6">
-        <h2 className="mb-3 text-lg font-bold text-ink-900">صلاحياتك</h2>
-        <div className="flex flex-wrap gap-2">
-          {permissions.map((p) => (
-            <span
-              key={p}
-              dir="ltr"
-              className="rounded-full border border-brand-100 bg-brand-50 px-3 py-1 font-mono text-xs text-brand-700"
-            >
-              {p}
-            </span>
-          ))}
-        </div>
       </section>
     </div>
   );

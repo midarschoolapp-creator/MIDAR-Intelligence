@@ -2,17 +2,19 @@ import { ROLE_LABELS } from '@madar/core';
 import { requireSession } from '@/lib/auth';
 
 const NAV_SECTIONS = [
-  { label: 'العقل المركزي', href: '/dashboard/brain' },
   { label: 'لوحة القيادة', href: '/dashboard' },
+  { label: 'العقل المركزي', href: '/dashboard/brain' },
+  { label: 'البحث', href: '/dashboard/search' },
   { label: 'المؤسسات', href: '/dashboard/institutions' },
-  { label: 'العملاء المحتملون', href: null },
-  { label: 'المنافسون', href: null },
-  { label: 'الفرص', href: null },
-  { label: 'المبيعات والمتابعة', href: null },
-  { label: 'التقارير والتحليلات', href: null },
-  { label: 'الوكلاء والمهام', href: null },
+  { label: 'العملاء المحتملون', href: '/dashboard/leads' },
+  { label: 'الفرص', href: '/dashboard/opportunities' },
+  { label: 'المنافسون', href: '/dashboard/competitors' },
+  { label: 'الموافقات', href: '/dashboard/approvals' },
+  { label: 'التقارير والتحليلات', href: '/dashboard/reports' },
+  { label: 'الوكلاء والمهام', href: '/dashboard/agents' },
   { label: 'مصادر البيانات', href: '/dashboard/sources' },
-  { label: 'الإعدادات والتكاليف', href: null },
+  { label: 'الإعدادات والتكاليف', href: '/dashboard/settings' },
+  { label: 'الحساب', href: '/dashboard/account' },
 ];
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -27,30 +29,20 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </div>
           <div>
             <div className="text-sm font-bold text-ink-900">Madar Intelligence</div>
-            <div className="text-xs text-ink-500">النسخة 0.5 — المرحلة 5</div>
+            <div className="text-xs text-ink-500">النسخة 0.6 — المرحلة 6</div>
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-4">
-          {NAV_SECTIONS.map((item) =>
-            item.href ? (
-              <a
-                key={item.label}
-                href={item.href}
-                className="block rounded-lg bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-700"
-              >
-                {item.label}
-              </a>
-            ) : (
-              <div
-                key={item.label}
-                className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-ink-500"
-              >
-                <span>{item.label}</span>
-                <span className="rounded bg-black/5 px-1.5 py-0.5 text-[10px] text-ink-500">لاحقًا</span>
-              </div>
-            ),
-          )}
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
+          {NAV_SECTIONS.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className="block rounded-lg px-3 py-2 text-sm text-ink-700 transition hover:bg-brand-50 hover:text-brand-700"
+            >
+              {item.label}
+            </a>
+          ))}
         </nav>
 
         <div className="border-t border-black/5 px-5 py-4">
@@ -69,15 +61,28 @@ export default async function DashboardLayout({ children }: { children: React.Re
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-black/5 bg-white px-6 py-3 md:hidden">
-          <div className="font-bold text-ink-900">Madar Intelligence</div>
-          <form method="post" action="/api/auth/logout">
-            <button type="submit" className="rounded-lg border border-black/10 px-3 py-1.5 text-sm text-ink-700">
-              خروج
-            </button>
-          </form>
+        <header className="border-b border-black/5 bg-white md:hidden">
+          <div className="flex items-center justify-between px-4 py-3">
+            <div className="font-bold text-ink-900">Madar Intelligence</div>
+            <form method="post" action="/api/auth/logout">
+              <button type="submit" className="rounded-lg border border-black/10 px-3 py-1.5 text-sm text-ink-700">
+                خروج
+              </button>
+            </form>
+          </div>
+          <nav className="flex gap-1 overflow-x-auto border-t border-black/5 px-3 py-2 text-xs">
+            {NAV_SECTIONS.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="shrink-0 rounded-full border border-black/10 px-3 py-1.5 text-ink-700"
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
         </header>
-        <main className="flex-1 px-5 py-6 md:px-10 md:py-8">{children}</main>
+        <main className="flex-1 px-4 py-5 md:px-10 md:py-8">{children}</main>
       </div>
     </div>
   );
