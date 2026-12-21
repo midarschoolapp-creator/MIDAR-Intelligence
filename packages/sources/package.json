@@ -1,12 +1,10 @@
 {
   "name": "@madar/sources",
-  "version": "0.2.0",
+  "version": "0.1.0",
   "private": true,
-  "type": "module",
-  "exports": {
-    ".": "./src/index.ts"
-  },
+  "main": "src/index.ts",
+  "types": "src/index.ts",
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "test": "vitest run"
   }
 }
