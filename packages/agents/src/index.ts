@@ -1,9 +1,5 @@
-/**
- * @madar/agents — العقل المركزي والوكلاء المتخصصون (المرحلة 3).
- */
-
-export * from './types';
-export * from './router';
-export * from './tools';
-export * from './agents';
-export * from './supervisor';
+export { agents } from './agents';
+export { route router } from './router';
+export { supervisor } from './supervisor';
+export { tools } from './tools';
+export type { Agent, RouteResult } from './types';
