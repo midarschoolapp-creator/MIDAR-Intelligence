@@ -11,7 +11,7 @@ const NAV_SECTIONS = [
   { label: 'المبيعات والمتابعة', href: null },
   { label: 'التقارير والتحليلات', href: null },
   { label: 'الوكلاء والمهام', href: null },
-  { label: 'مصادر البيانات', href: null },
+  { label: 'مصادر البيانات', href: '/dashboard/sources' },
   { label: 'الإعدادات والتكاليف', href: null },
 ];
 
@@ -27,7 +27,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </div>
           <div>
             <div className="text-sm font-bold text-ink-900">Madar Intelligence</div>
-            <div className="text-xs text-ink-500">النسخة 0.3 — المرحلة 3</div>
+            <div className="text-xs text-ink-500">النسخة 0.4 — المرحلة 4</div>
           </div>
         </div>
 

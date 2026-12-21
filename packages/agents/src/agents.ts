@@ -40,11 +40,11 @@ async function discoveryAgent(ctx: BrainContext, slots: Slots): Promise<AgentOut
   if (rows.length === 0) {
     return {
       agent: 'discovery',
-      summary: 'لا توجد مؤسسات مطابقة في قاعدة البيانات حاليًا. محركات جمع المصادر تُضاف في المرحلة الرابعة.',
+      summary: 'لا توجد مؤسسات مطابقة في قاعدة البيانات حاليًا. لتعبئة البيانات شغّل مصدرًا من صفحة «مصادر البيانات» (HDX أو Wikidata أو ملف يدوي).',
       bullets: [
         slots.governorate ? `المحافظة المطلوبة: ${slots.governorate}` : 'لم تُحدَّد محافظة.',
         slots.orgType ? `النوع: ${ORG_TYPE_LABELS[slots.orgType]}` : 'لم يُحدَّد نوع المؤسسة.',
-        'لا تُعرض أي بيانات غير موجودة، ولا يُدّعى وجود تغطية لمصدر غير موصول.',
+        'لا تُعرض أي بيانات غير موجودة، ولا يُدّعى وجود تغطية لمصدر غير موصول. صفحة «مصادر البيانات» تعرض ما تم جمعه وما لم يُغطَّ بعد.'
       ],
       sources: [DB_SOURCE],
     };

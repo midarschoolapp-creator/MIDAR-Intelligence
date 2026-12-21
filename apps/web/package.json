@@ -20,7 +20,8 @@
     "@madar/db": "*",
     "next": "^15.3.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "@madar/sources": "*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250109.0",

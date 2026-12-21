@@ -155,6 +155,97 @@ export const sources = sqliteTable(
   (t) => [index('sources_tenant_idx').on(t.tenantId)],
 );
 
+/** سجل المحولات المتاحة لمساحة العمل: الحالة والسياسة والعدّادات (المرحلة 4). */
+export const sourceRegistry = sqliteTable(
+  'source_registry',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    adapterId: text('adapter_id').notNull(),
+    name: text('name').notNull(),
+    access: text('access').notNull(),
+    url: text('url'),
+    termsUrl: text('terms_url'),
+    license: text('license'),
+    automatedExtractionAllowed: integer('automated_extraction_allowed', { mode: 'boolean' }).notNull().default(true),
+    checkRobots: integer('check_robots', { mode: 'boolean' }).notNull().default(true),
+    rateLimitPerMinute: integer('rate_limit_per_minute').notNull().default(6),
+    baseConfidence: integer('base_confidence').notNull().default(60),
+    enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+    lastRunAt: integer('last_run_at', { mode: 'timestamp_ms' }),
+    lastStatus: text('last_status'),
+    lastError: text('last_error'),
+    totalRuns: integer('total_runs').notNull().default(0),
+    totalCreated: integer('total_created').notNull().default(0),
+    totalRecords: integer('total_records').notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [uniqueIndex('source_registry_tenant_adapter_idx').on(t.tenantId, t.adapterId)],
+);
+
+/** كل تشغيل لجمع البيانات: الاستعلام والنتائج والتغطية الصادقة (المرحلة 4). */
+export const sourceRuns = sqliteTable(
+  'source_runs',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    sourceId: text('source_id').references(() => sources.id, { onDelete: 'set null' }),
+    adapterId: text('adapter_id').notNull(),
+    query: text('query', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+    status: text('status').notNull().default('running'),
+    recordsSeen: integer('records_seen').notNull().default(0),
+    recordsTaken: integer('records_taken').notNull().default(0),
+    recordsCreated: integer('records_created').notNull().default(0),
+    recordsMatched: integer('records_matched').notNull().default(0),
+    skipped: integer('skipped').notNull().default(0),
+    assertionsCreated: integer('assertions_created').notNull().default(0),
+    assertionsVerified: integer('assertions_verified').notNull().default(0),
+    conflicts: integer('conflicts').notNull().default(0),
+    needsReview: integer('needs_review').notNull().default(0),
+    error: text('error'),
+    startedAt: integer('started_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+    finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('source_runs_tenant_idx').on(t.tenantId, t.startedAt)],
+);
+
+/** ربط كل سجل خام من مصدر بمؤسسة مع تاريخ الجلب ونوع المطابقة. */
+export const sourceRecords = sqliteTable(
+  'source_records',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    sourceId: text('source_id')
+      .notNull()
+      .references(() => sources.id, { onDelete: 'cascade' }),
+    externalId: text('external_id').notNull(),
+    rawName: text('raw_name').notNull(),
+    rawJson: text('raw_json', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+    rawUrl: text('raw_url'),
+    fetchedAt: integer('fetched_at', { mode: 'timestamp_ms' }).notNull(),
+    orgId: text('org_id').references(() => organizations.id, { onDelete: 'set null' }),
+    /** created = مؤسسة جديدة، merged = دمج مع قائمة، needs_review = اسم مكرر في محافظة أخرى */
+    matchType: text('match_type').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('source_records_source_external_idx').on(t.tenantId, t.sourceId, t.externalId),
+    index('source_records_org_idx').on(t.orgId),
+  ],
+);
+
 export const organizations = sqliteTable(
   'organizations',
   {
