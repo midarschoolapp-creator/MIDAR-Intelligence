@@ -2,7 +2,7 @@
  * استعلامات القراءة للوحة القيادة والتقارير وإدارة العملاء (المرحلة 6).
  */
 
-import { and, count, desc, eq, gte, inArray, like, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, like, or, sql } from 'drizzle-orm';
 import {
   activities,
   agentRuns,
@@ -24,19 +24,48 @@ import {
   type Database,
 } from '@madar/db';
 
+/** خريطة orgId → أول محافظة مسجلة (تُقرأ بسيطرة في JS بدل استعلامات SQL فرعية). */
+async function governorateByOrg(db: Database): Promise<Map<string, string>> {
+  const rows = await db
+    .select({ orgId: orgLocations.orgId, governorate: orgLocations.governorate })
+    .from(orgLocations);
+  const map = new Map<string, string>();
+  for (const r of rows) if (r.governorate && !map.has(r.orgId)) map.set(r.orgId, r.governorate);
+  return map;
+}
+
 async function orgFacts(db: Database, tenantId: string) {
-  return db
-    .select({
-      id: organizations.id,
-      name: organizations.name,
-      type: organizations.type,
-      isSample: organizations.isSample,
-      createdAt: organizations.createdAt,
-      governorate: sql<string | null>`(select l.governorate from org_locations l where l.org_id = ${organizations.id} limit 1)`,
-    })
-    .from(organizations)
-    .where(eq(organizations.tenantId, tenantId))
-    .limit(5000);
+  const [rows, gov] = await Promise.all([
+    db
+      .select({
+        id: organizations.id,
+        name: organizations.name,
+        type: organizations.type,
+        isSample: organizations.isSample,
+        createdAt: organizations.createdAt,
+      })
+      .from(organizations)
+      .where(eq(organizations.tenantId, tenantId))
+      .limit(5000),
+    governorateByOrg(db),
+  ]);
+  return rows.map((o) => ({ ...o, governorate: gov.get(o.id) ?? null }));
+}
+
+function aggregateCosts(
+  rows: Array<{ provider: string; model: string | null; costUsd: number | null; tokensIn: number | null; tokensOut: number | null }>,
+) {
+  const map = new Map<string, { provider: string; model: string | null; cost: number; calls: number; tokensIn: number; tokensOut: number }>();
+  for (const r of rows) {
+    const key = `${r.provider}||${r.model ?? ''}`;
+    const item = map.get(key) ?? { provider: r.provider, model: r.model, cost: 0, calls: 0, tokensIn: 0, tokensOut: 0 };
+    item.cost += Number(r.costUsd ?? 0);
+    item.tokensIn += Number(r.tokensIn ?? 0);
+    item.tokensOut += Number(r.tokensOut ?? 0);
+    item.calls += 1;
+    map.set(key, item);
+  }
+  return Array.from(map.values()).sort((a, b) => b.cost - a.cost);
 }
 
 function countBy<T extends string>(items: Array<{ key: T | null }>): Array<{ key: string; n: number }> {
@@ -78,10 +107,11 @@ export async function getDashboardData(db: Database, tenantId: string) {
       .orderBy(desc(sourceRuns.startedAt))
       .limit(6),
     db
-      .select({ total: sql<number>`coalesce(sum(${usageCosts.costUsd}), 0)` })
+      .select({ costUsd: usageCosts.costUsd })
       .from(usageCosts)
       .where(eq(usageCosts.tenantId, tenantId)),
   ]);
+  const totalCostUsd = costs.reduce((acc, c) => acc + Number(c.costUsd ?? 0), 0);
 
   const leadStageRows = await db
     .select({ stage: leads.stage, n: count() })
@@ -127,7 +157,7 @@ export async function getDashboardData(db: Database, tenantId: string) {
     sources: Number(sourceRows[0]?.n ?? 0),
     stages,
     recentRuns: runRows,
-    totalCostUsd: Number(costs[0]?.total ?? 0),
+    totalCostUsd,
   };
 }
 
@@ -139,7 +169,6 @@ export async function getLeadsData(db: Database, tenantId: string) {
       orgName: organizations.name,
       orgType: organizations.type,
       isSample: organizations.isSample,
-      governorate: sql<string | null>`(select l.governorate from org_locations l where l.org_id = ${leads.orgId} limit 1)`,
       stage: leads.stage,
       nextFollowUpAt: leads.nextFollowUpAt,
       updatedAt: leads.updatedAt,
@@ -151,9 +180,13 @@ export async function getLeadsData(db: Database, tenantId: string) {
     .limit(200);
 
   const leadIds = leadRows.map((l) => l.id);
-  const activityRows =
-    leadIds.length > 0
-      ? await db
+  // D1 يحدّ المعاملات المرتبطة بـ 100 لكل استعلام؛ نقسّم المعرفات إلى دفعات من 50.
+  const activityChunks: string[][] = [];
+  for (let i = 0; i < leadIds.length; i += 50) activityChunks.push(leadIds.slice(i, i + 50));
+  const activityRows = (
+    await Promise.all(
+      activityChunks.map((c) =>
+        db
           .select({
             id: activities.id,
             leadId: activities.leadId,
@@ -163,10 +196,15 @@ export async function getLeadsData(db: Database, tenantId: string) {
             occurredAt: activities.occurredAt,
           })
           .from(activities)
-          .where(inArray(activities.leadId, leadIds))
+          .where(inArray(activities.leadId, c))
           .orderBy(desc(activities.occurredAt))
-          .limit(200)
-      : [];
+          .limit(200),
+      ),
+    )
+  )
+    .flat()
+    .sort((a, b) => (b.occurredAt?.getTime() ?? 0) - (a.occurredAt?.getTime() ?? 0))
+    .slice(0, 200);
 
   const availableOrgs = await db
     .select({ id: organizations.id, name: organizations.name, isSample: organizations.isSample })
@@ -180,28 +218,36 @@ export async function getLeadsData(db: Database, tenantId: string) {
     .orderBy(desc(organizations.createdAt))
     .limit(100);
 
-  return { leads: leadRows, activities: activityRows, availableOrgs };
+  const govLeads = await governorateByOrg(db);
+  return {
+    leads: leadRows.map((l) => ({ ...l, governorate: govLeads.get(l.orgId) ?? null })),
+    activities: activityRows,
+    availableOrgs,
+  };
 }
 
 export async function getOpportunitiesData(db: Database, tenantId: string) {
-  return db
-    .select({
-      id: opportunities.id,
-      orgId: opportunities.orgId,
-      orgName: organizations.name,
-      orgType: organizations.type,
-      isSample: opportunities.isSample,
-      type: opportunities.type,
-      description: opportunities.description,
-      confidence: opportunities.confidence,
-      createdAt: opportunities.createdAt,
-      governorate: sql<string | null>`(select l.governorate from org_locations l where l.org_id = ${opportunities.orgId} limit 1)`,
-    })
-    .from(opportunities)
-    .innerJoin(organizations, eq(organizations.id, opportunities.orgId))
-    .where(eq(opportunities.tenantId, tenantId))
-    .orderBy(desc(opportunities.confidence), desc(opportunities.createdAt))
-    .limit(300);
+  const [rows, gov] = await Promise.all([
+    db
+      .select({
+        id: opportunities.id,
+        orgId: opportunities.orgId,
+        orgName: organizations.name,
+        orgType: organizations.type,
+        isSample: opportunities.isSample,
+        type: opportunities.type,
+        description: opportunities.description,
+        confidence: opportunities.confidence,
+        createdAt: opportunities.createdAt,
+      })
+      .from(opportunities)
+      .innerJoin(organizations, eq(organizations.id, opportunities.orgId))
+      .where(eq(opportunities.tenantId, tenantId))
+      .orderBy(desc(opportunities.confidence), desc(opportunities.createdAt))
+      .limit(300),
+    governorateByOrg(db),
+  ]);
+  return rows.map((r) => ({ ...r, governorate: gov.get(r.orgId) ?? null }));
 }
 
 export async function getCompetitorsData(db: Database, tenantId: string) {
@@ -212,9 +258,12 @@ export async function getCompetitorsData(db: Database, tenantId: string) {
     .orderBy(desc(competitors.createdAt))
     .limit(100);
   const ids = comps.map((c) => c.id);
-  const products =
-    ids.length > 0
-      ? await db
+  const compChunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 50) compChunks.push(ids.slice(i, i + 50));
+  const products = (
+    await Promise.all(
+      compChunks.map((c) =>
+        db
           .select({
             id: competitorProducts.id,
             competitorId: competitorProducts.competitorId,
@@ -226,8 +275,10 @@ export async function getCompetitorsData(db: Database, tenantId: string) {
           })
           .from(competitorProducts)
           .leftJoin(sources, eq(sources.id, competitorProducts.sourceId))
-          .where(inArray(competitorProducts.competitorId, ids))
-      : [];
+          .where(inArray(competitorProducts.competitorId, c)),
+      ),
+    )
+  ).flat();
   const sourceList = await db
     .select({ id: sources.id, name: sources.name })
     .from(sources)
@@ -282,16 +333,12 @@ export async function getReportsData(db: Database, tenantId: string) {
     .where(eq(sourceRuns.tenantId, tenantId))
     .orderBy(desc(sourceRuns.startedAt))
     .limit(20);
-  const costByProvider = await db
-    .select({
-      provider: usageCosts.provider,
-      model: usageCosts.model,
-      cost: sql<number>`coalesce(sum(${usageCosts.costUsd}), 0)`,
-      calls: count(),
-    })
-    .from(usageCosts)
-    .where(eq(usageCosts.tenantId, tenantId))
-    .groupBy(usageCosts.provider, usageCosts.model);
+  const costByProvider = aggregateCosts(
+    await db
+      .select({ provider: usageCosts.provider, model: usageCosts.model, costUsd: usageCosts.costUsd, tokensIn: usageCosts.tokensIn, tokensOut: usageCosts.tokensOut })
+      .from(usageCosts)
+      .where(eq(usageCosts.tenantId, tenantId)),
+  );
   const agentByKey = await db
     .select({ agentKey: agentRuns.agentKey, n: count() })
     .from(agentRuns)
@@ -305,24 +352,25 @@ export async function getReportsData(db: Database, tenantId: string) {
 }
 
 export async function getSettingsData(db: Database, tenantId: string) {
-  const costRows = await db
+  const rawCosts = await db
     .select({
       provider: usageCosts.provider,
       model: usageCosts.model,
-      cost: sql<number>`coalesce(sum(${usageCosts.costUsd}), 0)`,
-      calls: count(),
-      tokensIn: sql<number>`coalesce(sum(${usageCosts.tokensIn}), 0)`,
-      tokensOut: sql<number>`coalesce(sum(${usageCosts.tokensOut}), 0)`,
+      costUsd: usageCosts.costUsd,
+      tokensIn: usageCosts.tokensIn,
+      tokensOut: usageCosts.tokensOut,
+      createdAt: usageCosts.createdAt,
     })
     .from(usageCosts)
-    .where(eq(usageCosts.tenantId, tenantId))
-    .groupBy(usageCosts.provider, usageCosts.model);
+    .where(eq(usageCosts.tenantId, tenantId));
+  const costRows = aggregateCosts(rawCosts);
   const dayStart = new Date();
   dayStart.setUTCHours(0, 0, 0, 0);
-  const [today] = await db
-    .select({ total: sql<number>`coalesce(sum(${usageCosts.costUsd}), 0)`, calls: count() })
-    .from(usageCosts)
-    .where(and(eq(usageCosts.tenantId, tenantId), gte(usageCosts.createdAt, dayStart)));
+  const todayRows = rawCosts.filter((c) => c.createdAt && c.createdAt >= dayStart);
+  const today = {
+    total: todayRows.reduce((acc, c) => acc + Number(c.costUsd ?? 0), 0),
+    calls: todayRows.length,
+  };
   const [approvalN] = await db.select({ n: count() }).from(approvals).where(eq(approvals.tenantId, tenantId));
   const [sourceN] = await db.select({ n: count() }).from(sources).where(eq(sources.tenantId, tenantId));
   const [orgN] = await db.select({ n: count() }).from(organizations).where(eq(organizations.tenantId, tenantId));
@@ -350,7 +398,6 @@ export async function searchWorkspace(db: Database, tenantId: string, q: string)
         name: organizations.name,
         type: organizations.type,
         isSample: organizations.isSample,
-        governorate: sql<string | null>`(select l.governorate from org_locations l where l.org_id = ${organizations.id} limit 1)`,
       })
       .from(organizations)
       .where(
@@ -387,7 +434,13 @@ export async function searchWorkspace(db: Database, tenantId: string, q: string)
       .where(and(eq(sources.tenantId, tenantId), like(sources.name, kw)))
       .limit(10),
   ]);
-  return { orgs: orgRows, opportunities: oppRows, competitors: compRows, sources: sourceRows };
+  const gmap = await governorateByOrg(db);
+  return {
+    orgs: orgRows.map((o) => ({ ...o, governorate: gmap.get(o.id) ?? null })),
+    opportunities: oppRows,
+    competitors: compRows,
+    sources: sourceRows,
+  };
 }
 
 export async function listOrgOptions(db: Database, tenantId: string) {

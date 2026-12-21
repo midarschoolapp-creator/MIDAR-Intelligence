@@ -64,24 +64,79 @@ export async function listInstitutions(
       type: organizations.type,
       website: organizations.website,
       isSample: organizations.isSample,
-      governorate: sql<string | null>`(select l.governorate from org_locations l where l.org_id = ${organizations.id} limit 1)`,
-      district: sql<string | null>`(select l.district from org_locations l where l.org_id = ${organizations.id} limit 1)`,
-      contactsCount: sql<number>`(select count(*) from contacts c where c.org_id = ${organizations.id})`,
-      verifiedCount: sql<number>`(select count(*) from assertions a where a.org_id = ${organizations.id} and a.kind = 'fact' and a.status = 'verified')`,
-      conflictCount: sql<number>`(select count(*) from assertions a where a.org_id = ${organizations.id} and a.kind = 'fact' and a.status = 'conflict')`,
-      score: sql<number | null>`(select ls.score from lead_scores ls where ls.org_id = ${organizations.id} order by ls.computed_at desc limit 1)`,
     })
     .from(organizations)
     .where(and(...conditions))
     .orderBy(asc(organizations.isSample), desc(organizations.createdAt))
     .limit(Math.min(Math.max(filters.limit ?? 100, 1), 200));
 
+  const ids = rows.map((r) => r.id);
+  if (ids.length === 0) return [];
+
+  // D1 يحدّ عدد المعاملات المرتبطة في الاستعلام الواحد بـ 100، لذلك نقسّم المعرفات إلى دفعات.
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 50) chunks.push(ids.slice(i, i + 50));
+  const [locRows, contactRows, assertionRows, scoreRows] = await Promise.all([
+    (
+      await Promise.all(
+        chunks.map((c) =>
+          db
+            .select({ orgId: orgLocations.orgId, governorate: orgLocations.governorate, district: orgLocations.district })
+            .from(orgLocations)
+            .where(inArray(orgLocations.orgId, c)),
+        ),
+      )
+    ).flat(),
+    (
+      await Promise.all(
+        chunks.map((c) => db.select({ orgId: contacts.orgId }).from(contacts).where(inArray(contacts.orgId, c))),
+      )
+    ).flat(),
+    (
+      await Promise.all(
+        chunks.map((c) =>
+          db
+            .select({ orgId: assertions.orgId, status: assertions.status })
+            .from(assertions)
+            .where(and(inArray(assertions.orgId, c), eq(assertions.kind, 'fact'))),
+        ),
+      )
+    ).flat(),
+    (
+      await Promise.all(
+        chunks.map((c) =>
+          db
+            .select({ orgId: leadScores.orgId, score: leadScores.score, computedAt: leadScores.computedAt })
+            .from(leadScores)
+            .where(inArray(leadScores.orgId, c))
+            .orderBy(desc(leadScores.computedAt)),
+        ),
+      )
+    ).flat(),
+  ]);
+  scoreRows.sort((a, b) => (b.computedAt?.getTime() ?? 0) - (a.computedAt?.getTime() ?? 0));
+
+  const loc = new Map<string, { governorate: string | null; district: string | null }>();
+  for (const l of locRows) if (!loc.has(l.orgId)) loc.set(l.orgId, { governorate: l.governorate, district: l.district });
+  const contactsBy = new Map<string, number>();
+  for (const c of contactRows) contactsBy.set(c.orgId, (contactsBy.get(c.orgId) ?? 0) + 1);
+  const verifiedBy = new Map<string, number>();
+  const conflictBy = new Map<string, number>();
+  for (const a of assertionRows) {
+    if (a.status === 'verified') verifiedBy.set(a.orgId, (verifiedBy.get(a.orgId) ?? 0) + 1);
+    if (a.status === 'conflict') conflictBy.set(a.orgId, (conflictBy.get(a.orgId) ?? 0) + 1);
+  }
+  const scoreBy = new Map<string, number>();
+  for (const s of scoreRows) if (!scoreBy.has(s.orgId)) scoreBy.set(s.orgId, s.score);
+
   return rows.map((r) => ({
     ...r,
-    contactsCount: Number(r.contactsCount ?? 0),
-    verifiedCount: Number(r.verifiedCount ?? 0),
-    conflictCount: Number(r.conflictCount ?? 0),
-    score: r.score === null || r.score === undefined ? null : Number(r.score),
+    governorate: loc.get(r.id)?.governorate ?? null,
+    district: loc.get(r.id)?.district ?? null,
+    contactsCount: contactsBy.get(r.id) ?? 0,
+    verifiedCount: verifiedBy.get(r.id) ?? 0,
+    conflictCount: conflictBy.get(r.id) ?? 0,
+    score: scoreBy.get(r.id) ?? null,
   }));
 }
 
@@ -221,22 +276,32 @@ export async function getInstitutionDetail(
     .where(and(eq(competitors.tenantId, tenantId), eq(competitors.sectorKey, org.sectorKey)))
     .limit(20);
 
-  const productRows =
-    competitorRows.length > 0
-      ? await db
-          .select({
-            id: competitorProducts.id,
-            competitorId: competitorProducts.competitorId,
-            name: competitorProducts.name,
-            priceText: competitorProducts.priceText,
-            currency: competitorProducts.currency,
-            publishedAt: competitorProducts.publishedAt,
-            sourceName: sources.name,
-          })
-          .from(competitorProducts)
-          .leftJoin(sources, eq(sources.id, competitorProducts.sourceId))
-          .where(inArray(competitorProducts.competitorId, competitorRows.map((c) => c.id)))
-      : [];
+  const compIds = competitorRows.map((c) => c.id);
+  const productRows = compIds.length > 0
+    ? (
+        await Promise.all(
+          compIds.reduce<string[][]>((acc, id, i) => {
+            if (i % 50 === 0) acc.push([]);
+            acc[acc.length - 1].push(id);
+            return acc;
+          }, []).map((c) =>
+            db
+              .select({
+                id: competitorProducts.id,
+                competitorId: competitorProducts.competitorId,
+                name: competitorProducts.name,
+                priceText: competitorProducts.priceText,
+                currency: competitorProducts.currency,
+                publishedAt: competitorProducts.publishedAt,
+                sourceName: sources.name,
+              })
+              .from(competitorProducts)
+              .leftJoin(sources, eq(sources.id, competitorProducts.sourceId))
+              .where(inArray(competitorProducts.competitorId, c)),
+          ),
+        )
+      ).flat()
+    : [];
 
   return {
     org,

@@ -3,6 +3,7 @@ import { permissionsFor, ROLE_LABELS, can } from '@madar/core';
 import { requireSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { getDashboardData } from '@/lib/queries';
+import YemenMap from '@/components/YemenMap';
 
 export const metadata: Metadata = { title: 'لوحة القيادة — Madar Intelligence' };
 export const dynamic = 'force-dynamic';
@@ -50,8 +51,9 @@ export default async function DashboardPage({
   const permissions = permissionsFor(session.role);
   const data = await getDashboardData(getDb(), session.tid);
   const leadsTotal = Object.values(data.stages).reduce((a, b) => a + b, 0);
-  const maxGov = data.orgs.byGovernorate[0]?.n ?? 0;
   const maxType = data.orgs.byType[0]?.n ?? 0;
+  const governorateCounts: Record<string, number> = {};
+  for (const g of data.orgs.byGovernorate) governorateCounts[g.key] = g.n;
 
   const kpis: Array<{ label: string; value: string | number; hint: string; href?: string }> = [
     { label: 'مؤسسات حقيقية', value: data.orgs.real, hint: `تجريبية: ${data.orgs.sample}`, href: '/dashboard/institutions' },
@@ -114,24 +116,6 @@ export default async function DashboardPage({
         </section>
 
         <section className="rounded-2xl border border-black/5 bg-white p-6">
-          <h2 className="text-lg font-bold text-ink-900">التوزيع الجغرافي (مؤسسات حقيقية)</h2>
-          {data.orgs.byGovernorate.length === 0 ? (
-            <p className="mt-4 text-sm text-ink-500">لا توجد مؤسسات حقيقية بعد.</p>
-          ) : (
-            <div className="mt-4 max-h-64 space-y-2.5 overflow-y-auto pe-1">
-              {data.orgs.byGovernorate.slice(0, 12).map((g) => (
-                <Bar key={g.key} label={g.key} value={g.n} max={maxGov} />
-              ))}
-            </div>
-          )}
-          <p className="mt-3 text-[11px] leading-5 text-ink-500">
-            هذا رسم بياني بسيط للتغطية بحسب المحافظة، وليس خريطة جغرافية. المصادر الحالية لا تغطي كل المديريات.
-          </p>
-        </section>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-2xl border border-black/5 bg-white p-6">
           <h2 className="text-lg font-bold text-ink-900">المؤسسات حسب النوع</h2>
           {data.orgs.byType.length === 0 ? (
             <p className="mt-4 text-sm text-ink-500">لا توجد مؤسسات حقيقية بعد.</p>
@@ -143,7 +127,21 @@ export default async function DashboardPage({
             </div>
           )}
         </section>
+      </div>
 
+      <section className="rounded-2xl border border-black/5 bg-white p-6">
+        <h2 className="text-lg font-bold text-ink-900">خريطة اليمن — توزيع المؤسسات الحقيقية حسب المحافظة</h2>
+        <p className="mt-1 text-xs text-ink-500">
+          خريطة تفاعلية لمحافظات اليمن مدمجة في الصفحة. مرّر المؤشر على المحافظة أو اضغط عليها لعرض العدد.
+        </p>
+        {data.orgs.real === 0 ? (
+          <p className="mt-4 text-sm text-ink-500">لا توجد مؤسسات حقيقية بعد.</p>
+        ) : (
+          <YemenMap counts={governorateCounts} />
+        )}
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-black/5 bg-white p-6">
           <h2 className="text-lg font-bold text-ink-900">آخر تشغيلات المصادر</h2>
           {data.recentRuns.length === 0 ? (
