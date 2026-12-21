@@ -1,7 +1,10 @@
 {
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "types": ["@cloudflare/workers-types"]
+  "compiler": {
+    "target": "ES2022",
+    "module": "ESMext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "esLaskCompile": true
   },
-  "include": ["src/**/*.ts", "drizzle.config.ts"]
+  "extends": "../../tsconfib.base.json"
 }
