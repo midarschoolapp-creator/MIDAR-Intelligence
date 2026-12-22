@@ -2,10 +2,12 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ORG_TYPE_LABELS } from '@madar/agents';
 import { can } from '@madar/core';
+import { getOrgResearch } from '@madar/research';
 import { requirePermission } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { getInstitutionDetail } from '@/lib/institutions';
 import AnalysisButton from '../AnalysisButton';
+import ResearchButton from '../ResearchButton';
 
 export const metadata: Metadata = { title: 'ملف المؤسسة — Madar Intelligence' };
 export const dynamic = 'force-dynamic';
@@ -39,10 +41,70 @@ const STATUS_STYLES: Record<string, string> = {
 
 const CHANNEL_LABELS: Record<string, string> = {
   phone: 'هاتف',
+  whatsapp: 'واتساب',
   email: 'بريد إلكتروني',
   website: 'موقع إلكتروني',
   social: 'حساب اجتماعي',
+  address: 'عنوان',
 };
+
+const RESEARCH_STATUS_LABELS: Record<string, string> = {
+  verified_official: 'تم العثور على بيانات تواصل رسمية مؤكدة من أكثر من مصدر',
+  single_source: 'وُجدت معلومة تواصل في مصدر واحد وتحتاج إلى تأكيد',
+  whatsapp_declared: 'وُجد رقم واتساب معلن',
+  phone_only: 'وُجد هاتف على الموقع الرسمي دون معرفة إن كان يستخدم واتساب',
+  none_found: 'فُحصت المصادر المتاحة ولم يُعثر على رقم أو بريد',
+  extract_failed: 'الصفحات تحتوي بيانات تواصل لكن الاستخراج فشل (خلل تقني لا يعني عدم الوجود)',
+  unreachable: 'تعذر الوصول إلى مصدر المؤسسة',
+  not_completed: 'لم تكتمل عملية البحث',
+};
+
+const RESEARCH_STATUS_STYLES: Record<string, string> = {
+  verified_official: 'bg-brand-50 text-brand-700',
+  single_source: 'bg-amber-100 text-amber-800',
+  whatsapp_declared: 'bg-brand-50 text-brand-700',
+  phone_only: 'bg-amber-100 text-amber-800',
+  none_found: 'bg-black/5 text-ink-700',
+  extract_failed: 'bg-red-50 text-red-700',
+  unreachable: 'bg-red-50 text-red-700',
+  not_completed: 'bg-black/5 text-ink-700',
+};
+
+const EVIDENCE_STATUS_LABELS: Record<string, string> = {
+  official_verified: 'مؤكد من مصدرين مستقلين',
+  single_source: 'مصدر واحد — يحتاج تأكيدًا',
+  declared_whatsapp: 'واتساب معلن',
+};
+
+const EVIDENCE_STATUS_STYLES: Record<string, string> = {
+  official_verified: 'bg-brand-50 text-brand-700',
+  single_source: 'bg-amber-100 text-amber-800',
+  declared_whatsapp: 'bg-brand-50 text-brand-700',
+};
+
+const SOURCE_KIND_LABELS: Record<string, string> = {
+  homepage: 'الصفحة الرئيسية',
+  internal_page: 'صفحة داخلية في الموقع',
+  official_website: 'الموقع الرسمي',
+  search_result: 'نتيجة بحث',
+  social: 'صفحة تواصل اجتماعي',
+  directory: 'دليل',
+  maps: 'خرائط',
+};
+
+const FETCH_STATUS_LABELS: Record<string, string> = {
+  fetched: 'فُتحت',
+  not_found: 'غير موجودة (404)',
+  http_error: 'خطأ من الخادم',
+  timeout: 'انتهت المهلة',
+  network_error: 'تعذر الاتصال',
+  robots_disallowed: 'يمنعها robots.txt',
+  not_html: 'ليست صفحة HTML',
+};
+
+function evidenceKey(channel: string, value: string): string {
+  return `${channel}|${channel === 'email' ? value.toLowerCase() : value}`;
+}
 
 const VALUE_LABELS: Record<string, Record<string, string>> = {
   type: ORG_TYPE_LABELS,
@@ -68,14 +130,19 @@ function fieldLabel(field: string): string {
 export default async function InstitutionPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await requirePermission('organizations:read');
   const { id } = await params;
-  const detail = await getInstitutionDetail(getDb(), session.tid, id);
+  const db = getDb();
+  const detail = await getInstitutionDetail(db, session.tid, id);
   if (!detail) notFound();
+  const research = await getOrgResearch(db, session.tid, id);
 
   const canWrite = can(session.role, 'organizations:write');
   const { org, score } = detail;
   const loc = detail.locations[0];
   const needInferences = detail.inferences.filter((i) => i.field.startsWith('need:'));
   const otherInferences = detail.inferences.filter((i) => !i.field.startsWith('need:'));
+  const researchStats = (research.latestRun?.stats ?? {}) as Record<string, number>;
+  const evidenceByKey = new Map<string, (typeof research.evidence)[number]>();
+  for (const ev of research.evidence) evidenceByKey.set(evidenceKey(ev.channel, ev.value), ev);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -118,6 +185,128 @@ export default async function InstitutionPage({ params }: { params: Promise<{ id
           </div>
           {canWrite ? <AnalysisButton orgId={org.id} label={score ? 'إعادة التحليل' : 'تحليل المؤسسة'} /> : null}
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-black/5 bg-white p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-bold text-ink-900">البحث عن بيانات التواصل</h2>
+            <p className="mt-1 text-xs leading-6 text-ink-500">
+              يفتح الموقع الرسمي والصفحات الداخلية (اتصل بنا، من نحن، الإدارة، القبول والتسجيل) ويبحث في الويب
+              بصيغ الاسم المختلفة، ثم يستخرج الهاتف والواتساب والبريد والعنوان مع رابط الصفحة والنص الدليل لكل
+              معلومة.
+            </p>
+          </div>
+          {canWrite ? (
+            <ResearchButton
+              orgId={org.id}
+              allowWebsiteInput={!org.website}
+              label={research.latestRun ? 'إعادة التحقيق' : 'ابدأ التحقيق'}
+            />
+          ) : null}
+        </div>
+
+        {research.latestRun ? (
+          <div className="mt-4 space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span
+                className={`rounded-full px-3 py-1 font-semibold ${
+                  RESEARCH_STATUS_STYLES[research.latestRun.contactsStatus] ?? 'bg-black/5 text-ink-700'
+                }`}
+              >
+                {RESEARCH_STATUS_LABELS[research.latestRun.contactsStatus] ?? research.latestRun.contactsStatus}
+              </span>
+              <span className="text-ink-500">
+                آخر تحقيق: {formatDate(research.latestRun.finishedAt ?? research.latestRun.startedAt)}
+                {research.latestRun.provider ? ` — مزود البحث: ${research.latestRun.provider}` : ''}
+              </span>
+            </div>
+            {research.latestRun.summary ? (
+              <p className="text-sm leading-6 text-ink-700">{research.latestRun.summary}</p>
+            ) : null}
+            <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 lg:grid-cols-6">
+              {[
+                ['صفحات فُتحت', researchStats.sourcesFetched ?? 0],
+                ['صفحات داخلية', researchStats.internalPagesFetched ?? 0],
+                ['صفحات سوشيال', researchStats.socialPagesFetched ?? 0],
+                ['نتائج بحث فُتحت', researchStats.searchResultPagesFetched ?? 0],
+                ['استعلامات بحث', researchStats.searchQueries ?? 0],
+                ['مصادر فشلت', researchStats.sourcesFailed ?? 0],
+              ].map(([label, value]) => (
+                <div key={String(label)} className="rounded-xl border border-line bg-surface px-3 py-2">
+                  <div className="text-[11px] text-ink-500">{label}</div>
+                  <div className="mt-0.5 text-base font-bold text-ink-900">{value}</div>
+                </div>
+              ))}
+            </div>
+            {research.latestRun.notes.length > 0 ? (
+              <ul className="space-y-1 text-xs leading-5 text-ink-700">
+                {research.latestRun.notes.map((n, i) => (
+                  <li key={i}>• {n}</li>
+                ))}
+              </ul>
+            ) : null}
+            {research.latestRun.queries.length > 0 ? (
+              <details className="rounded-xl border border-line bg-surface px-3 py-2 text-xs">
+                <summary className="cursor-pointer font-semibold text-ink-900">
+                  استعلامات البحث ({research.latestRun.queries.length})
+                </summary>
+                <ul className="mt-2 space-y-1 text-ink-700">
+                  {(research.latestRun.queries as Array<{ query?: string; results?: number; relevant?: number; opened?: number; skippedIrrelevant?: number; error?: string }>).map(
+                    (q, i) => (
+                      <li key={i} className="break-words">
+                        «{q.query}» — نتائج {q.results ?? 0}، مطابقة {q.relevant ?? 0}، فُتح {q.opened ?? 0}
+                        {q.error ? ` — فشل: ${q.error}` : ''}
+                      </li>
+                    ),
+                  )}
+                </ul>
+              </details>
+            ) : null}
+            {research.sources.length > 0 ? (
+              <details className="rounded-xl border border-line bg-surface px-3 py-2 text-xs">
+                <summary className="cursor-pointer font-semibold text-ink-900">
+                  المصادر التي جُرّبت ({research.sources.length})
+                </summary>
+                <ul className="mt-2 space-y-2">
+                  {research.sources.map((s) => (
+                    <li key={s.id} className="rounded-lg border border-line bg-white px-3 py-2">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span className="rounded bg-black/5 px-1.5 py-0.5 text-ink-700">
+                          {SOURCE_KIND_LABELS[s.kind] ?? s.kind}
+                        </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 ${
+                            s.status === 'fetched' ? 'bg-brand-50 text-brand-700' : 'bg-red-50 text-red-700'
+                          }`}
+                        >
+                          {FETCH_STATUS_LABELS[s.status] ?? s.status}
+                          {s.httpStatus ? ` (${s.httpStatus})` : ''}
+                        </span>
+                        {s.title ? <span className="text-ink-700">{s.title}</span> : null}
+                      </div>
+                      <a
+                        href={s.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        dir="ltr"
+                        className="mt-1 block break-all text-[11px] text-brand-600 underline"
+                      >
+                        {s.url}
+                      </a>
+                      {s.error ? <div className="mt-1 text-[11px] text-red-700">{s.error}</div> : null}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+          </div>
+        ) : (
+          <p className="mt-4 text-sm text-ink-500">
+            لم يُجرَ تحقيق بعد لهذه المؤسسة.{' '}
+            {canWrite ? 'اضغط «ابدأ التحقيق» لفتح الموقع والبحث عن وسائل التواصل.' : 'اطلب من المحلل أو المالك تشغيل التحقيق.'}
+          </p>
+        )}
       </section>
 
       <section className="rounded-2xl border border-black/5 bg-white p-6">
@@ -307,17 +496,70 @@ export default async function InstitutionPage({ params }: { params: Promise<{ id
           <h2 className="text-lg font-bold text-ink-900">قنوات التواصل المنشورة ({detail.contacts.length})</h2>
           {detail.contacts.length > 0 ? (
             <ul className="mt-3 space-y-2 text-sm">
-              {detail.contacts.map((c, i) => (
-                <li key={`${c.channel}-${c.value}-${i}`} className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3 py-2">
-                  <span className="text-xs text-ink-500">{CHANNEL_LABELS[c.channel] ?? c.channel}</span>
-                  <span className="break-all text-ink-900" dir="ltr">
-                    {c.value}
-                  </span>
-                </li>
-              ))}
+              {detail.contacts.map((c, i) => {
+                const ev = evidenceByKey.get(evidenceKey(c.channel, c.value));
+                return (
+                  <li key={`${c.channel}-${c.value}-${i}`} className="rounded-xl bg-surface px-3 py-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs text-ink-500">{CHANNEL_LABELS[c.channel] ?? c.channel}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {ev?.label ? <span className="text-[11px] text-ink-500">{ev.label}</span> : null}
+                        {ev ? (
+                          <span
+                            className={`rounded px-2 py-0.5 text-[11px] ${
+                              EVIDENCE_STATUS_STYLES[ev.status] ?? 'bg-black/5 text-ink-700'
+                            }`}
+                          >
+                            {EVIDENCE_STATUS_LABELS[ev.status] ?? ev.status}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="mt-1 break-all font-medium text-ink-900" dir="ltr">
+                      {c.channel === 'whatsapp' && /^\+\d+$/.test(c.value) ? (
+                        <a
+                          href={`https://wa.me/${c.value.replace(/^\+/, '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-brand-700 underline"
+                        >
+                          {c.value}
+                        </a>
+                      ) : (
+                        c.value
+                      )}
+                    </div>
+                    {ev ? (
+                      <div className="mt-1.5 space-y-1 text-[11px] leading-5 text-ink-500">
+                        {ev.evidenceText ? <p className="break-words text-ink-700">«{ev.evidenceText}»</p> : null}
+                        <p className="break-all">
+                          المصدر: {SOURCE_KIND_LABELS[ev.sourceKind] ?? ev.sourceKind}
+                          {ev.platform ? ` (${ev.platform})` : ''} —{' '}
+                          <a href={ev.sourceUrl} target="_blank" rel="noreferrer" dir="ltr" className="text-brand-600 underline">
+                            {ev.sourceUrl}
+                          </a>
+                        </p>
+                        <p>
+                          الثقة: {ev.confidence}% — آخر رصد: {formatDate(ev.lastSeenAt)}
+                          {ev.timesSeen > 1 ? ` — ظهر في ${ev.timesSeen} روابط` : ''}
+                        </p>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
+          ) : research.latestRun ? (
+            <p className="mt-3 text-sm leading-6 text-ink-700">
+              {RESEARCH_STATUS_LABELS[research.latestRun.contactsStatus] ?? 'لا توجد بيانات تواصل مسجلة.'}
+              {research.latestRun.contactsStatus === 'none_found'
+                ? ' — هذا يعني أن التحقيق فحص المصادر المتاحة فعلًا ولم يجد رقمًا، وليس أن الرقم غير موجود مطلقًا.'
+                : ''}
+            </p>
           ) : (
-            <p className="mt-3 text-sm text-ink-500">لا توجد قنوات تواصل منشورة مسجلة.</p>
+            <p className="mt-3 text-sm text-ink-500">
+              لا توجد قنوات تواصل مسجلة بعد، ولم يُجرَ تحقيق لهذه المؤسسة. شغّل «ابدأ التحقيق» لفتح الموقع والبحث.
+            </p>
           )}
         </section>
 

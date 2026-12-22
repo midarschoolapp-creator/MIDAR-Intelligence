@@ -53,7 +53,7 @@ export const ORG_TYPES_DB = [
 export const SOURCE_KINDS_DB = ['api', 'public_html', 'manual_import', 'official_file'] as const;
 export const ASSERTION_KINDS_DB = ['fact', 'inference'] as const;
 export const ASSERTION_STATUSES_DB = ['verified', 'unverified', 'conflict', 'needs_review'] as const;
-export const CONTACT_CHANNELS_DB = ['phone', 'email', 'website', 'social'] as const;
+export const CONTACT_CHANNELS_DB = ['phone', 'whatsapp', 'email', 'website', 'social'] as const;
 export const LEAD_STAGES_DB = ['new', 'qualified', 'contacted', 'meeting', 'proposal', 'won', 'lost'] as const;
 export const ACTIVITY_TYPES_DB = ['call', 'message', 'email', 'meeting', 'note'] as const;
 export const APPROVAL_STATUSES_DB = ['pending', 'approved', 'rejected'] as const;
@@ -610,6 +610,140 @@ export const auditLog = sqliteTable(
   },
   (t) => [index('audit_log_tenant_idx').on(t.tenantId, t.createdAt)],
 );
+
+// ---------------------------------------------------------------------------
+// محرك البحث والتحقيق في بيانات التواصل (المرحلة 6)
+// ---------------------------------------------------------------------------
+
+export const RESEARCH_RUN_STATUSES_DB = ['running', 'completed', 'partial', 'extract_failed', 'unreachable', 'failed'] as const;
+export const RESEARCH_CONTACTS_STATUSES_DB = [
+  'verified_official',
+  'single_source',
+  'whatsapp_declared',
+  'phone_only',
+  'none_found',
+  'extract_failed',
+  'unreachable',
+  'not_completed',
+] as const;
+export const RESEARCH_SOURCE_KINDS_DB = [
+  'homepage',
+  'internal_page',
+  'official_website',
+  'search_result',
+  'social',
+  'directory',
+  'maps',
+] as const;
+export const RESEARCH_SOURCE_STATUSES_DB = [
+  'fetched',
+  'not_found',
+  'http_error',
+  'timeout',
+  'network_error',
+  'robots_disallowed',
+  'not_html',
+] as const;
+export const EVIDENCE_CHANNELS_DB = ['phone', 'whatsapp', 'email', 'address', 'website', 'social', 'other'] as const;
+export const EVIDENCE_STATUSES_DB = ['official_verified', 'single_source', 'declared_whatsapp'] as const;
+
+/** تشغيل تحقيق واحد لمؤسسة: الحالة والعدّادات وأسباب النقص. */
+export const researchRuns = sqliteTable(
+  'research_runs',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    orgId: text('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    status: text('status', { enum: RESEARCH_RUN_STATUSES_DB }).notNull().default('running'),
+    contactsStatus: text('contacts_status', { enum: RESEARCH_CONTACTS_STATUSES_DB }).notNull().default('not_completed'),
+    summary: text('summary'),
+    queries: text('queries', { mode: 'json' }).$type<unknown[]>().notNull().default([]),
+    stats: text('stats', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+    notes: text('notes', { mode: 'json' }).$type<string[]>().notNull().default([]),
+    provider: text('provider'),
+    error: text('error'),
+    startedAt: integer('started_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+    finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('research_runs_org_idx').on(t.tenantId, t.orgId, t.startedAt)],
+);
+
+/** كل مصدر (صفحة موقع، صفحة سوشيال، نتيجة بحث) حاول التحقيق فتحه، مع نتيجته. */
+export const researchSources = sqliteTable(
+  'research_sources',
+  {
+    id: id(),
+    runId: text('run_id')
+      .notNull()
+      .references(() => researchRuns.id, { onDelete: 'cascade' }),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    orgId: text('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    url: text('url').notNull(),
+    kind: text('kind', { enum: RESEARCH_SOURCE_KINDS_DB }).notNull(),
+    platform: text('platform'),
+    status: text('status', { enum: RESEARCH_SOURCE_STATUSES_DB }).notNull(),
+    httpStatus: integer('http_status'),
+    title: text('title'),
+    depth: integer('depth').notNull().default(0),
+    contactHints: integer('contact_hints').notNull().default(0),
+    error: text('error'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('research_sources_run_idx').on(t.runId), index('research_sources_org_idx').on(t.tenantId, t.orgId)],
+);
+
+/** دليل كل معلومة تواصل: الرابط والصفحة والنص الذي وردت فيه، مع حالتها ودرجة الثقة. */
+export const contactEvidence = sqliteTable(
+  'contact_evidence',
+  {
+    id: id(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    orgId: text('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    runId: text('run_id').references(() => researchRuns.id, { onDelete: 'set null' }),
+    channel: text('channel', { enum: EVIDENCE_CHANNELS_DB }).notNull(),
+    value: text('value').notNull(),
+    normalizedValue: text('normalized_value').notNull(),
+    label: text('label'),
+    sourceKind: text('source_kind', { enum: RESEARCH_SOURCE_KINDS_DB }).notNull(),
+    platform: text('platform'),
+    sourceUrl: text('source_url').notNull(),
+    pageTitle: text('page_title'),
+    evidenceText: text('evidence_text'),
+    confidence: integer('confidence').notNull().default(0),
+    status: text('status', { enum: EVIDENCE_STATUSES_DB }).notNull().default('single_source'),
+    timesSeen: integer('times_seen').notNull().default(1),
+    firstSeenAt: integer('first_seen_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+    lastSeenAt: integer('last_seen_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('contact_evidence_org_channel_value_idx').on(t.tenantId, t.orgId, t.channel, t.normalizedValue),
+    index('contact_evidence_org_idx').on(t.orgId),
+  ],
+);
+
+export type ResearchRun = typeof researchRuns.$inferSelect;
+export type ResearchSource = typeof researchSources.$inferSelect;
+export type ContactEvidence = typeof contactEvidence.$inferSelect;
 
 // ---------------------------------------------------------------------------
 // أنواع الاستخدام (للتصدير)
