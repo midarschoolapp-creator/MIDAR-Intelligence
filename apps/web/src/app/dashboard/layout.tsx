@@ -1,8 +1,5 @@
 import { can, ROLE_LABELS } from '@madar/core';
-import { eq } from 'drizzle-orm';
-import { users } from '@madar/db';
 import { requireSession } from '@/lib/auth';
-import { getDb } from '@/lib/db';
 import MidarMark from '@/components/MidarMark';
 import BottomNav from '@/components/BottomNav';
 import { SidebarNav, type NavItem } from '@/components/SidebarNav';
@@ -28,17 +25,6 @@ const NAV_SECTIONS: NavItem[] = [
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
   const navItems = NAV_SECTIONS.filter((i) => i.href !== '/dashboard/team' || can(session.role, 'users:manage'));
-  const [me] = await getDb()
-    .select({ name: users.name })
-    .from(users)
-    .where(eq(users.id, session.sub))
-    .limit(1);
-  const initials = (me?.name ?? 'م')
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p.charAt(0))
-    .join('');
 
   return (
     <div className="flex min-h-screen">
@@ -87,9 +73,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <a
               href="/dashboard/account"
               aria-label="الحساب"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-white/10 text-sm font-bold text-white"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-white/10 text-white"
             >
-              {initials || 'م'}
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                <path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5z" />
+              </svg>
             </a>
           </div>
         </header>

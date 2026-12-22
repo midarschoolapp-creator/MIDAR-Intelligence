@@ -6,6 +6,7 @@ import { memberships, users } from '@madar/db';
 import { requireSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import DelegateForm from './DelegateForm';
+import ResetPasswordButton from './ResetPasswordButton';
 
 export const metadata: Metadata = { title: 'المناديب — Madar Intelligence' };
 export const dynamic = 'force-dynamic';
@@ -109,6 +110,7 @@ export default async function TeamPage() {
                 <p className="mt-3 rounded-xl bg-surface px-3 py-2 text-xs leading-6 text-ink-700">
                   ترحيب الدخول: «مرحبًا {d.name}، أهلاً بك مندوبًا لدى {ownerNameById.get(d.createdBy ?? '') ?? me?.name ?? 'حسابك'}»
                 </p>
+                <ResetPasswordButton userId={d.id} name={d.name} />
               </li>
             ))}
           </ul>
