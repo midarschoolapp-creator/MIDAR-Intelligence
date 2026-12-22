@@ -133,6 +133,19 @@ const SOCIAL_REJECT_PATTERNS = [
   /\/addstickers/i,
   /\/joinchat/i,
   /\/hashtag\//i,
+  /\/explore\//i,
+  /\/maps\/(?:search|dir)\b/i,
+  /\/maps\/place\//i,
+  /\/posts?\//i,
+  /\/videos?\//i,
+  /\/photos?\//i,
+  /\/reels?\//i,
+  /\/permalink\//i,
+  /\/stor(?:y|ies)\//i,
+  /\/p\//i,
+  /\/status\//i,
+  /\/groups?\//i,
+  /\/events?\//i,
   /\/share_channel/i,
   /\/l\.php/i,
   /\/reg\/?(?:\?|$)/i,
@@ -188,6 +201,8 @@ export function detectSocialUrl(rawUrl: string): SocialInfo | null {
   const host = u.hostname.toLowerCase();
   if (/^(?:l|lm)\.facebook\.com$/.test(host)) return null;
   if (ASSET_PATH_RE.test(u.pathname)) return null;
+  // t.me/s/... قائمة منشورات قناة وليست رابط حساب.
+  if (host === 't.me' && /^\/s\//i.test(u.pathname)) return null;
   if (SOCIAL_REJECT_PATTERNS.some((re) => re.test(u.pathname + u.search))) return null;
   for (const entry of SOCIAL_PLATFORMS) {
     if (!entry.match(host)) continue;

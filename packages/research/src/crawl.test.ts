@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { investigateOrganization, mergeHits } from './crawl';
+import { isRelevantSearchResult } from './queries';
 import type { SearchProvider, SearchResultItem } from './types';
 
 function htmlPage(html: string, status = 200): Response {
@@ -74,7 +75,7 @@ test('investigate: opens homepage, follows contact page, extracts contacts and s
   assert.ok(result.stats.homepageFetched >= 1, 'homepage opened');
   assert.ok(result.stats.internalPagesFetched >= 1, 'internal contact page opened');
   assert.ok(result.stats.socialPagesFetched >= 1, 'social page opened');
-  assert.ok(result.stats.searchResultPagesFetched >= 1, 'directory result page opened');
+  assert.equal(result.stats.searchResultPagesFetched, 0, 'directory result page is not opened');
   assert.ok(result.stats.searchResultsIrrelevant >= 1, 'irrelevant result skipped');
 
   const find = (channel: string, normalized: string) =>
@@ -92,11 +93,11 @@ test('investigate: opens homepage, follows contact page, extracts contacts and s
 
   const email = find('email', 'info@alnoor.edu.ye');
   assert.ok(email, 'email found');
-  assert.equal(email!.status, 'official_verified', 'same email on official site + directory = verified');
+  assert.equal(email!.status, 'single_source', 'email from official site only; directory not used as a source');
 
   const landline = find('phone', '+9672234567');
   assert.ok(landline);
-  assert.equal(landline!.status, 'official_verified', 'landline on official site + directory = verified');
+  assert.equal(landline!.status, 'single_source', 'landline from official site only');
 
   const social = find('social', 'https://facebook.com/alnoor.school');
   assert.ok(social, 'social page registered as contact');
@@ -149,11 +150,13 @@ test('investigate: no website and no search -> not_completed, never "no contacts
   assert.equal(result.hits.length, 0);
 });
 
-test('investigate: contacts found only in search snippet are marked single_source', async () => {
-  const fetchImpl = mockFetch({});
+test('investigate: search snippets and directory pages are not trusted as contact sources', async () => {
+  const directory = `<!doctype html><html><head><title>دليل المدارس - عدن</title></head><body>
+    <p>للتواصل هاتف 0777000111 بريد info@dir.example</p></body></html>`;
+  const fetchImpl = mockFetch({ 'https://directory.example/school/alnoor': () => htmlPage(directory) });
   const searchProvider = mockSearch([
     {
-      query: 'مدرسة النور',
+      query: 'مدرسة النور الأهلية',
       results: [
         {
           url: 'https://directory.example/school/alnoor',
@@ -168,10 +171,27 @@ test('investigate: contacts found only in search snippet are marked single_sourc
     { fetchImpl, searchProvider, robotsCheck: allowAll, wait: noWait, now: Date.now },
     { maxSearchQueries: 1, maxSearchResultPages: 2, budgetMs: 5000 },
   );
-  const phone = result.hits.find((h) => h.channel === 'phone' && h.normalizedValue === '+967777000111');
-  assert.ok(phone, 'phone from snippet');
-  assert.equal(phone!.status, 'single_source');
-  assert.equal(phone!.sourceKind, 'search_result');
+  assert.equal(result.hits.filter((h) => h.channel === 'phone' || h.channel === 'email').length, 0);
+  assert.equal(result.contactsStatus, 'not_completed');
+});
+
+test('isRelevantSearchResult: similar name in another city is rejected', () => {
+  assert.equal(
+    isRelevantSearchResult('مدارس أبجد النموذجية', {
+      url: 'https://mdares.ai/sa-ar/schools/abjad-world-national-school',
+      title: 'مدارس أبجد العالمية',
+      snippet: 'مدارس أهلية في الرياض',
+    }, { governorate: 'صنعاء' }),
+    false,
+  );
+  assert.equal(
+    isRelevantSearchResult('مدارس الموسوعة الأهلية', {
+      url: 'https://www.facebook.com/almosoaaschools/',
+      title: 'مدارس الموسوعة الاهلية 776777647 (@almosoaaschools)',
+      snippet: '',
+    }, { governorate: 'صنعاء' }),
+    true,
+  );
 });
 
 test('mergeHits: whatsapp wins over same phone; independent hosts verify', () => {

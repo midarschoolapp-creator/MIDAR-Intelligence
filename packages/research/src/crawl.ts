@@ -15,6 +15,7 @@ import {
   PLATFORM_LABELS,
   type ExtractedPage,
 } from './extract';
+import { htmlToText } from './html';
 import { buildSearchQueries, isRelevantSearchResult, normalizeArabicLoose } from './queries';
 import { createRobotsChecker } from './robots';
 import type {
@@ -37,7 +38,8 @@ import type {
 const ASSET_RE = /\.(?:png|jpe?g|gif|svg|webp|ico|css|js|mjs|map|woff2?|ttf|eot|pdf|zip|rar|mp4|mp3|avi|mov|docx?|xlsx?|pptx?)$/i;
 const SEARCH_ENGINE_HOSTS = /(^|\.)(duckduckgo\.com|google\.[a-z.]+|bing\.com|search\.brave\.com|yandex\.[a-z.]+|yahoo\.com|startpage\.com|ecosia\.org)$/i;
 const DIRECTORY_HOSTS =
-  /(^|\.)(schoolandcollegelistings\.com|findglocal\.com|cybo\.com|yellow\.place|yellowpages\.[a-z.]+|waze\.com|foursquare\.com|mapcarta\.com|wikimapia\.org|2gis\.[a-z.]+|tripadvisor\.[a-z.]+|facebook\.com)$/i;
+  /(^|\.)(schoolandcollegelistings\.com|findglocal\.com|cybo\.com|yellow\.place|yellowpages\.[a-z.]+|waze\.com|foursquare\.com|mapcarta\.com|wikimapia\.org|2gis\.[a-z.]+|tripadvisor\.[a-z.]+|facebook\.com|mdares\.[a-z.]+|ksaschools\.com|togits\.com|hudhudd\.com)$/i;
+/** نتائج البحث لا تُستخرج منها بيانات تواصل مباشرة؛ تستخدم فقط لاكتشاف الموقع الرسمي والحسابات العامة. */
 
 const CONTACT_CHANNELS: EvidenceChannel[] = ['phone', 'whatsapp', 'email', 'address'];
 
@@ -280,6 +282,7 @@ export async function investigateOrganization(
   let website: string | null = normalizeWebsite(options.websiteOverride ?? org.website ?? null);
   let websiteFromSearch = false;
   let websiteCrawled = false;
+  const candidateBox: { current: { url: string; title: string; snippet: string } | null } = { current: null };
 
   const timeLeft = () => deadline - now();
 
@@ -540,15 +543,11 @@ export async function investigateOrganization(
       record.results = results.length;
       for (const item of results.slice(0, 10)) {
         if (!item.url || !/^https?:\/\//i.test(item.url)) continue;
-        if (!isRelevantSearchResult(org.name, item)) {
+        if (!isRelevantSearchResult(org.name, item, { governorate: org.governorate, district: org.district })) {
           record.skippedIrrelevant += 1;
           continue;
         }
         record.relevant += 1;
-        const snippetText = `${item.title} ${item.snippet}`.trim();
-        if (snippetText) {
-          for (const hit of extractFromSnippet(snippetText, item.url, 'search_result')) allHits.push(hit);
-        }
         const social = detectSocialUrl(item.url);
         if (social) {
           addSocial(item.url, social.platform);
@@ -576,25 +575,16 @@ export async function investigateOrganization(
           continue;
         }
         if (ASSET_RE.test(pathname)) continue;
-        if (!website && !DIRECTORY_HOSTS.test(host)) {
-          website = /^https?:\/\//i.test(item.url) ? item.url : null;
-          websiteFromSearch = true;
-          if (website) {
-            allHits.push({
-              channel: 'website',
-              value: website,
-              normalizedValue: normalizeUrlKey(website),
-              label: 'الموقع الإلكتروني (من نتائج البحث)',
-              sourceKind: 'search_result',
-              sourceUrl: item.url,
-              pageTitle: item.title,
-              evidenceText: `نتيجة بحث: ${item.title} — ${item.snippet}`.slice(0, 250),
-              confidence: 72,
-            });
-          }
+        // مرشح للموقع الرسمي: لا يُعتمد إلا بعد فتح صفحته والتأكد من أنها تحمل اسم المؤسسة كاملًا.
+        if (!website && !candidateBox.current && !DIRECTORY_HOSTS.test(host)) {
+          candidateBox.current = { url: item.url, title: item.title, snippet: item.snippet };
           continue;
         }
-        resultQueue.push({ url: item.url, title: item.title, queryIndex });
+        // نفتح من نتائج البحث صفحات الموقع الرسمي للمؤسسة فقط (مثل صفحة تواصل داخلية)،
+        // ولا نفتح صفحات أدلة أو مواقع مدارس أخرى.
+        if (website && hostOf(item.url) === hostOf(website)) {
+          resultQueue.push({ url: item.url, title: item.title, queryIndex });
+        }
       }
       if (provider.name === 'duckduckgo_lite') await wait(800);
     }
@@ -641,7 +631,40 @@ export async function investigateOrganization(
     notes.push('لا يوجد موقع إلكتروني مسجل؛ الاعتماد على البحث للعثور على الموقع والحسابات.');
   }
   await runSearch();
-  if (websiteFromSearch && website && !websiteCrawled) {
+  const candidate = candidateBox.current;
+  if (!website && candidate) {
+    const { record, html } = await fetchPage(candidate.url, 'search_result', 1);
+    let confirmed = false;
+    if (record.status === 'fetched' && html) {
+      const text = normalizeArabicLoose(htmlToText(html));
+      const full = normalizeArabicLoose(org.name);
+      confirmed = full.length >= 4 && text.includes(full);
+    }
+    if (confirmed) {
+      const foundUrl: string = candidate.url;
+      website = foundUrl;
+      websiteFromSearch = true;
+      allHits.push({
+        channel: 'website',
+        value: foundUrl,
+        normalizedValue: normalizeUrlKey(foundUrl),
+        label: 'الموقع الإلكتروني (من نتائج البحث)',
+        sourceKind: 'search_result',
+        sourceUrl: foundUrl,
+        pageTitle: candidate.title,
+        evidenceText: `نتيجة بحث: ${candidate.title} — ${candidate.snippet}`.slice(0, 250),
+        confidence: 72,
+      });
+    } else {
+      // المرشح ليس موقع المؤسسة؛ لا يُحسب ضمن المصادر المفحوصة.
+      const idx = records.indexOf(record);
+      if (idx >= 0) records.splice(idx, 1);
+      notes.push(
+        `رُفض موقع مرشح من نتائج البحث (${hostOf(candidate.url)}) لأن صفحته لا تحمل اسم المؤسسة.`,
+      );
+    }
+  }
+  if (website && !websiteCrawled) {
     websiteCrawled = true;
     await crawlSite(website, maxPages);
   }

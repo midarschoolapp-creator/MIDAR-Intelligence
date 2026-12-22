@@ -72,15 +72,27 @@ function safeDecode(url: string): string {
   }
 }
 
-/** هل نتيجة البحث تتعلق بهذه المؤسسة؟ يجب أن يظهر أحد كلمات اسمها المعنوية. */
+/**
+ * هل نتيجة البحث تخص هذه المؤسسة حقًا؟
+ * يجب أن تظهر كل كلمات الاسم المعنوية، ثم يلزم دليل إضافي يمنع الخلط بين المدارس المتشابهة:
+ * الاسم الكامل بالترتيب، أو ذكر المحافظة/المديرية في العنوان أو المقتطف أو الرابط.
+ */
 export function isRelevantSearchResult(
   name: string,
   result: { url: string; title: string; snippet: string },
+  location?: { governorate?: string | null; district?: string | null },
 ): boolean {
   const tokens = significantNameTokens(name);
   if (tokens.length === 0) return true;
   const haystack = normalizeArabicLoose(`${result.title} ${result.snippet} ${safeDecode(result.url)}`);
-  return tokens.some((t) => haystack.includes(t));
+  if (!tokens.every((t) => haystack.includes(t))) return false;
+  const fullName = normalizeArabicLoose(name);
+  if (fullName && haystack.includes(fullName)) return true;
+  for (const place of [location?.governorate, location?.district]) {
+    const p = place ? normalizeArabicLoose(place) : '';
+    if (p.length >= 3 && haystack.includes(p)) return true;
+  }
+  return false;
 }
 
 /** صيغ كتابة الاسم المختلفة (بدون «مدرسة/أكاديمية»، وبدون أقواس). */
