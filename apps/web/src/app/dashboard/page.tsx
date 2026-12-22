@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import { eq } from 'drizzle-orm';
 import { permissionsFor, ROLE_LABELS, can } from '@madar/core';
+import { users } from '@madar/db';
 import { requireSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { getDashboardData } from '@/lib/queries';
@@ -49,7 +51,25 @@ export default async function DashboardPage({
   const session = await requireSession();
   const { denied } = await searchParams;
   const permissions = permissionsFor(session.role);
-  const data = await getDashboardData(getDb(), session.tid);
+  const db = getDb();
+  const [me] = await db
+    .select({ name: users.name, createdBy: users.createdBy })
+    .from(users)
+    .where(eq(users.id, session.sub))
+    .limit(1);
+  let ownerName: string | null = null;
+  if (me?.createdBy) {
+    const [owner] = await db
+      .select({ name: users.name })
+      .from(users)
+      .where(eq(users.id, me.createdBy))
+      .limit(1);
+    ownerName = owner?.name ?? null;
+  }
+  const greeting = me?.createdBy
+    ? `مرحبًا ${me.name}، أهلاً بك مندوبًا لدى ${ownerName ?? 'صاحب الحساب'}.`
+    : `مرحبًا ${me?.name ?? ROLE_LABELS[session.role]}.`;
+  const data = await getDashboardData(db, session.tid);
   const leadsTotal = Object.values(data.stages).reduce((a, b) => a + b, 0);
   const maxType = data.orgs.byType[0]?.n ?? 0;
   const governorateCounts: Record<string, number> = {};
@@ -83,8 +103,8 @@ export default async function DashboardPage({
           </div>
           <h1 className="mt-3 text-2xl font-bold sm:text-3xl">لوحة القيادة</h1>
           <p className="mt-2 max-w-2xl text-sm leading-7 text-white/75">
-            مرحبًا {ROLE_LABELS[session.role]}. هذه نظرة على بيانات مساحة العمل الحقيقية؛ الأرقام تعكس ما هو مسجل في
-            قاعدة البيانات فقط ولا تتضمن تقديرات.
+            {greeting} هذه نظرة على بيانات مساحة العمل الحقيقية؛ الأرقام تعكس ما هو مسجل في قاعدة البيانات فقط ولا
+            تتضمن تقديرات.
           </p>
         </div>
       </section>

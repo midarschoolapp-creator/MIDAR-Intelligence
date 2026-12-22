@@ -10,7 +10,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   owner: 'المالك',
   admin: 'المدير',
   analyst: 'المحلل',
-  sales: 'المبيعات',
+  sales: 'مندوب',
   viewer: 'مشاهد',
 };
 

@@ -1,4 +1,4 @@
-import { ROLE_LABELS } from '@madar/core';
+import { can, ROLE_LABELS } from '@madar/core';
 import { requireSession } from '@/lib/auth';
 import MidarMark from '@/components/MidarMark';
 import { MobileNav, SidebarNav, type NavItem } from '@/components/SidebarNav';
@@ -10,6 +10,7 @@ const NAV_SECTIONS: NavItem[] = [
   { label: 'المؤسسات', href: '/dashboard/institutions' },
   { label: 'مراجعة بيانات التواصل', href: '/dashboard/research/reviews' },
   { label: 'العملاء المحتملون', href: '/dashboard/leads' },
+  { label: 'المناديب', href: '/dashboard/team' },
   { label: 'الفرص', href: '/dashboard/opportunities' },
   { label: 'المنافسون', href: '/dashboard/competitors' },
   { label: 'الموافقات', href: '/dashboard/approvals' },
@@ -22,6 +23,7 @@ const NAV_SECTIONS: NavItem[] = [
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
+  const navItems = NAV_SECTIONS.filter((i) => i.href !== '/dashboard/team' || can(session.role, 'users:manage'));
 
   return (
     <div className="flex min-h-screen">
@@ -38,7 +40,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           النسخة 0.6 — المرحلة 6
         </div>
 
-        <SidebarNav items={NAV_SECTIONS} />
+        <SidebarNav items={navItems} />
 
         <div className="border-t border-line px-5 py-4">
           <div className="mb-3 flex items-center justify-between text-xs text-ink-500">
@@ -73,7 +75,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
               </button>
             </form>
           </div>
-          <MobileNav items={NAV_SECTIONS} />
+          <MobileNav items={navItems} />
         </header>
         <main className="flex-1 px-4 py-5 md:px-10 md:py-8">{children}</main>
         <footer className="border-t border-line px-4 py-4 text-center text-[11px] text-ink-500 md:px-10">

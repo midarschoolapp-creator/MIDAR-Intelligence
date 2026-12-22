@@ -6,7 +6,7 @@
  * - contacts: القناة النهائية المعروضة (تُحدَّث ولا تُمحى القيم القديمة).
  */
 
-import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, ne } from 'drizzle-orm';
 import {
   contactEvidence,
   contacts,
@@ -34,6 +34,21 @@ export interface RunResearchOptions extends InvestigateOptions {
   wait?: (ms: number) => Promise<void>;
   robotsCheck?: InvestigateDeps['robotsCheck'];
   braveApiKey?: string;
+  /** السماح بالبحث مرة ثانية عن مؤسسة سبق بحثها (الافتراضي: لا يتكرر البحث). */
+  allowRepeat?: boolean;
+}
+
+/** أقصى عدد مؤسسات يُبحث عنها في التشغيل المجدول الواحد. */
+export const MAX_RESEARCH_BATCH = 5;
+
+/** هل سبق البحث عن هذه المؤسسة؟ (أي تشغيل سابق يمنع التكرار). */
+export async function hasPriorResearch(db: Database, tenantId: string, orgId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: researchRuns.id })
+    .from(researchRuns)
+    .where(and(eq(researchRuns.tenantId, tenantId), eq(researchRuns.orgId, orgId)))
+    .limit(1);
+  return Boolean(row);
 }
 
 export interface RunResearchOutput {
@@ -217,6 +232,9 @@ export async function runOrganizationResearch(
     .where(and(eq(organizations.id, orgId), eq(organizations.tenantId, tenantId)))
     .limit(1);
   if (!org) return null;
+
+  // البحث لا يتكرر: إن كان للمؤسسة تشغيل سابق لا نبدأ تشغيلًا جديدًا.
+  if (!options.allowRepeat && (await hasPriorResearch(db, tenantId, orgId))) return null;
 
   const [loc] = await db
     .select({ governorate: orgLocations.governorate, district: orgLocations.district })
@@ -578,33 +596,35 @@ export interface RecheckSummary {
   error?: string;
 }
 
-/** إعادة تحقيق للمؤسسات الحقيقية الأقدم فحصًا (بحد أقصى لكل تشغيل). */
+/**
+ * البحث المجدول: يختار مؤسسات حقيقية لم يُبحث فيها من قبل فقط (بحد أقصى 5 لكل تشغيل).
+ * لا يُعاد البحث عن أي مؤسسة سبق بحثها.
+ */
 export async function recheckDueOrganizations(
   db: Database,
   options: RunResearchOptions & { tenantId?: string | null; limit?: number } = {},
 ): Promise<RecheckSummary[]> {
-  const limit = options.limit ?? 5;
-  const lastRun = sql<number | null>`max(${researchRuns.startedAt})`;
-  const base = db
+  const limit = Math.min(Math.max(options.limit ?? MAX_RESEARCH_BATCH, 1), MAX_RESEARCH_BATCH);
+  const candidates = await db
     .select({
       id: organizations.id,
       tenantId: organizations.tenantId,
       name: organizations.name,
-      website: organizations.website,
-      lastRun,
     })
     .from(organizations)
     .leftJoin(researchRuns, eq(researchRuns.orgId, organizations.id))
-    .where(and(eq(organizations.isSample, false), options.tenantId ? eq(organizations.tenantId, options.tenantId) : undefined))
-    .groupBy(organizations.id)
-    .having(sql`${organizations.website} is not null or max(${researchRuns.startedAt}) is not null`)
-    .orderBy(sql`max(${researchRuns.startedAt}) asc`)
+    .where(
+      and(
+        eq(organizations.isSample, false),
+        isNull(researchRuns.id),
+        options.tenantId ? eq(organizations.tenantId, options.tenantId) : undefined,
+      ),
+    )
+    .orderBy(asc(organizations.createdAt))
     .limit(limit);
-  const candidates = await base;
 
   const out: RecheckSummary[] = [];
   for (const org of candidates) {
-    if (!org.website && org.lastRun == null) continue; // لا مصدر معروف ولم يُفحص سابقًا
     try {
       const res = await runOrganizationResearch(db, org.tenantId, 'schedule', org.id, options);
       if (res) out.push({ orgId: org.id, orgName: org.name, status: res.status, contactsStatus: res.contactsStatus });

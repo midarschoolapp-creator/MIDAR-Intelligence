@@ -197,12 +197,8 @@ export default async function InstitutionPage({ params }: { params: Promise<{ id
               معلومة.
             </p>
           </div>
-          {canWrite ? (
-            <ResearchButton
-              orgId={org.id}
-              allowWebsiteInput={!org.website}
-              label={research.latestRun ? 'إعادة التحقيق' : 'ابدأ التحقيق'}
-            />
+          {canWrite && !research.latestRun ? (
+            <ResearchButton orgId={org.id} allowWebsiteInput={!org.website} label="ابدأ التحقيق" />
           ) : null}
         </div>
 
@@ -224,6 +220,7 @@ export default async function InstitutionPage({ params }: { params: Promise<{ id
             {research.latestRun.summary ? (
               <p className="text-sm leading-6 text-ink-700">{research.latestRun.summary}</p>
             ) : null}
+            <p className="text-[11px] text-ink-500">تم البحث عن هذه المؤسسة مرة واحدة، ولا يتكرر البحث عنها تلقائيًا.</p>
             <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 lg:grid-cols-6">
               {[
                 ['صفحات فُتحت', researchStats.sourcesFetched ?? 0],

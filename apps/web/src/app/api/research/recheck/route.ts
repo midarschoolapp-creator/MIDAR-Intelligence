@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { can } from '@madar/core';
-import { recheckDueOrganizations } from '@madar/research';
+import { MAX_RESEARCH_BATCH, recheckDueOrganizations } from '@madar/research';
 import { getSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { getRenderHtml } from '@/lib/browser';
@@ -12,7 +12,8 @@ function jsonError(code: string, message: string, status: number) {
 }
 
 /**
- * إعادة الفحص المجدول: يعيد التحقيق لأقدم المؤسسات فحصًا (بحد أقصى 5 لكل تشغيل).
+ * البحث المجدول: يبحث عن مؤسسات لم يُبحث فيها من قبل فقط (بحد أقصى 5 لكل تشغيل)،
+ * ولا يُعيد البحث عن أي مؤسسة سبق بحثها.
  * يُستدعى من المهمة المجدولة (Cron) بسر CRON_SECRET، أو يدويًا من المستخدم المخوّل لمساحة عمله.
  */
 export async function POST(request: Request): Promise<NextResponse> {
@@ -33,7 +34,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     const results = await recheckDueOrganizations(getDb(), {
       tenantId,
-      limit: 5,
+      limit: MAX_RESEARCH_BATCH,
       renderHtml: getRenderHtml(),
     });
     return NextResponse.json({ ok: true, count: results.length, results });

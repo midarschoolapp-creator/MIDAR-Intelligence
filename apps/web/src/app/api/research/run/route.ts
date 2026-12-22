@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { can } from '@madar/core';
-import { normalizeWebsite, runOrganizationResearch } from '@madar/research';
+import { hasPriorResearch, normalizeWebsite, runOrganizationResearch } from '@madar/research';
 import { getSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { getRenderHtml } from '@/lib/browser';
@@ -35,7 +35,11 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const result = await runOrganizationResearch(getDb(), session.tid, session.sub, orgId, {
+    const db = getDb();
+    if (await hasPriorResearch(db, session.tid, orgId)) {
+      return jsonError('already_researched', 'تم البحث عن هذه المؤسسة من قبل. البحث لا يتكرر.', 409);
+    }
+    const result = await runOrganizationResearch(db, session.tid, session.sub, orgId, {
       websiteOverride,
       renderHtml: getRenderHtml(),
       forceRender: body.forceRender === true,

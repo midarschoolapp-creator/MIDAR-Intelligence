@@ -73,10 +73,10 @@ export function RecheckButton() {
       const res = await fetch('/api/research/recheck', { method: 'POST' });
       const data = (await res.json()) as { count?: number; message?: string };
       if (!res.ok) {
-        setMessage(data.message ?? 'تعذرت إعادة الفحص.');
+        setMessage(data.message ?? 'تعذر البحث.');
         return;
       }
-      setMessage(`أُعيد فحص ${data.count ?? 0} مؤسسة.`);
+      setMessage(data.count ? `تم البحث عن ${data.count} مؤسسة جديدة.` : 'لا توجد مؤسسات جديدة للبحث عنها.');
       router.refresh();
     } catch {
       setMessage('تعذر الاتصال بالخادم. حاول مرة أخرى.');
@@ -93,7 +93,7 @@ export function RecheckButton() {
         disabled={busy}
         className="rounded-xl border border-brand-200 bg-white px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
       >
-        {busy ? 'جارٍ إعادة الفحص… قد تستغرق دقيقة' : 'إعادة فحص الأقدم فحصًا الآن'}
+        {busy ? 'جارٍ البحث… قد يستغرق دقيقة' : 'ابحث عن 5 مدارس جديدة'}
       </button>
       {message ? <p className="text-[11px] text-ink-500">{message}</p> : null}
     </div>

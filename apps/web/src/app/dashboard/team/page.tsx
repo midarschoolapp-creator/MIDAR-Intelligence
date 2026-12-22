@@ -1,0 +1,102 @@
+import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { can } from '@madar/core';
+import { memberships, users } from '@madar/db';
+import { requireSession } from '@/lib/auth';
+import { getDb } from '@/lib/db';
+import DelegateForm from './DelegateForm';
+
+export const metadata: Metadata = { title: 'المناديب — Madar Intelligence' };
+export const dynamic = 'force-dynamic';
+
+export default async function TeamPage() {
+  const session = await requireSession();
+  if (!can(session.role, 'users:manage')) redirect('/dashboard?denied=1');
+
+  const db = getDb();
+  const [me] = await db
+    .select({ name: users.name })
+    .from(users)
+    .where(eq(users.id, session.sub))
+    .limit(1);
+
+  const delegateRows = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      isActive: users.isActive,
+      createdBy: users.createdBy,
+      createdAt: users.createdAt,
+    })
+    .from(users)
+    .innerJoin(memberships, eq(memberships.userId, users.id))
+    .where(
+      and(
+        eq(memberships.tenantId, session.tid),
+        eq(memberships.role, 'sales'),
+        isNotNull(users.createdBy),
+      ),
+    )
+    .orderBy(desc(users.createdAt))
+    .limit(100);
+
+  const ownerIds = Array.from(new Set(delegateRows.map((d) => d.createdBy).filter((v): v is string => Boolean(v))));
+  const ownerRows =
+    ownerIds.length > 0
+      ? await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, ownerIds))
+      : [];
+  const ownerNameById = new Map(ownerRows.map((o) => [o.id, o.name]));
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <section>
+        <h1 className="text-2xl font-bold text-ink-900">المناديب</h1>
+        <p className="mt-2 text-sm leading-6 text-ink-500">
+          أنشئ حسابًا لكل مندوب يعمل معك. يدخل المندوب بحسابه الخاص إلى نفس مساحة العمل، ويرى المؤسسات والعملاء
+          المحتملون ويضيف التواصل، ولا يستطيع تغيير الإعدادات أو إدارة المستخدمين. يظهر له ترحيب باسمك.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-lg font-bold text-ink-900">إضافة مندوب جديد</h2>
+        <DelegateForm />
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-lg font-bold text-ink-900">المناديب المسجلون ({delegateRows.length})</h2>
+        {delegateRows.length === 0 ? (
+          <p className="rounded-2xl border border-black/5 bg-white p-6 text-sm text-ink-500">
+            لا يوجد مناديب بعد. أضف أول مندوب من الأعلى.
+          </p>
+        ) : (
+          <ul className="space-y-3">
+            {delegateRows.map((d) => (
+              <li key={d.id} className="rounded-2xl border border-black/5 bg-white p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-ink-900">{d.name}</div>
+                    <div className="mt-0.5 break-all text-xs text-ink-500" dir="ltr">
+                      {d.email}
+                    </div>
+                  </div>
+                  <span
+                    className={`rounded px-2 py-0.5 text-[11px] ${
+                      d.isActive ? 'bg-brand-50 text-brand-700' : 'bg-black/5 text-ink-500'
+                    }`}
+                  >
+                    {d.isActive ? 'نشط' : 'موقوف'}
+                  </span>
+                </div>
+                <p className="mt-2 rounded-lg bg-surface px-3 py-2 text-xs leading-6 text-ink-700">
+                  ترحيب الدخول: «مرحبًا {d.name}، أهلاً بك مندوبًا لدى {ownerNameById.get(d.createdBy ?? '') ?? me?.name ?? 'حسابك'}»
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

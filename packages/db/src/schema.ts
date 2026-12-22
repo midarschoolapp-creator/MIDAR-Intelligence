@@ -113,6 +113,8 @@ export const users = sqliteTable('users', {
   name: text('name').notNull(),
   passwordHash: text('password_hash').notNull(),
   isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+  /** المستخدم الذي أنشأ هذا الحساب (المالك الذي أضاف المندوب). */
+  createdBy: text('created_by'),
   createdAt: createdAt(),
 });
 
