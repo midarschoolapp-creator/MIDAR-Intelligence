@@ -7,6 +7,7 @@ import { requirePermission } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { listInstitutions } from '@/lib/institutions';
 import AnalysisButton from './AnalysisButton';
+import EmptyState from '@/components/EmptyState';
 
 export const metadata: Metadata = { title: 'المؤسسات — Madar Intelligence' };
 export const dynamic = 'force-dynamic';
@@ -129,9 +130,12 @@ export default async function InstitutionsPage({
 
       <section className="rounded-2xl border border-black/5 bg-white p-6">
         {rows.length === 0 ? (
-          <p className="text-sm text-ink-500">
-            لا توجد مؤسسات مطابقة. جرّب مسح الفلتر، أو اجمع بيانات من صفحة «مصادر البيانات».
-          </p>
+          <EmptyState
+            title="لا توجد مؤسسات مطابقة"
+            description="جرّب مسح الفلتر، أو ابدأ بجمع البيانات."
+            actionLabel="ابدأ"
+            actionHref="/dashboard/search"
+          />
         ) : (
           <>
             {/* بطاقات الجوال */}

@@ -7,6 +7,7 @@ import { requireSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { getDashboardData } from '@/lib/queries';
 import YemenMap from '@/components/YemenMap';
+import EmptyState from '@/components/EmptyState';
 
 export const metadata: Metadata = { title: 'لوحة القيادة — Madar Intelligence' };
 export const dynamic = 'force-dynamic';
@@ -130,7 +131,12 @@ export default async function DashboardPage({
           <h2 className="text-lg font-bold text-navy-900">خط المبيعات</h2>
           <p className="mt-1 text-xs text-ink-500">توزيع العملاء المحتملين على المراحل.</p>
           {leadsTotal === 0 ? (
-            <p className="mt-4 text-sm text-ink-500">لا يوجد عملاء في الخط بعد. أضف مؤسسة من صفحة العملاء المحتملين.</p>
+            <EmptyState
+              title="لا يوجد عملاء في الخط"
+              description="ابدأ بإضافة مؤسسة من صفحة العملاء المحتملين."
+              actionLabel="ابدأ"
+              actionHref="/dashboard/leads"
+            />
           ) : (
             <div className="mt-4 space-y-3">
               {STAGE_LABELS.map(([key, label]) => (
@@ -146,7 +152,12 @@ export default async function DashboardPage({
         <section className="rounded-2xl border border-black/5 bg-white p-6">
           <h2 className="text-lg font-bold text-ink-900">المؤسسات حسب النوع</h2>
           {data.orgs.byType.length === 0 ? (
-            <p className="mt-4 text-sm text-ink-500">لا توجد مؤسسات حقيقية بعد.</p>
+            <EmptyState
+              title="لا توجد مؤسسات حقيقية"
+              description="ابدأ بجمع البيانات من مصادر البيانات."
+              actionLabel="ابدأ"
+              actionHref="/dashboard/sources"
+            />
           ) : (
             <div className="mt-4 space-y-2.5">
               {data.orgs.byType.map((t) => (
@@ -163,7 +174,12 @@ export default async function DashboardPage({
           خريطة تفاعلية لمحافظات اليمن مدمجة في الصفحة. مرّر المؤشر على المحافظة أو اضغط عليها لعرض العدد.
         </p>
         {data.orgs.real === 0 ? (
-          <p className="mt-4 text-sm text-ink-500">لا توجد مؤسسات حقيقية بعد.</p>
+          <EmptyState
+            title="لا توجد مؤسسات حقيقية بعد"
+            description="ابدأ بالبحث عن مؤسسات."
+            actionLabel="ابدأ"
+            actionHref="/dashboard/search"
+          />
         ) : (
           <YemenMap counts={governorateCounts} />
         )}
@@ -173,7 +189,12 @@ export default async function DashboardPage({
         <section className="rounded-2xl border border-black/5 bg-white p-6">
           <h2 className="text-lg font-bold text-ink-900">آخر تشغيلات المصادر</h2>
           {data.recentRuns.length === 0 ? (
-            <p className="mt-4 text-sm text-ink-500">لا توجد تشغيلات بعد.</p>
+            <EmptyState
+              title="لا توجد تشغيلات بعد"
+              description="أضف مصدرًا وشغّل جمع البيانات."
+              actionLabel="أضف مصدر"
+              actionHref="/dashboard/sources"
+            />
           ) : (
             <ul className="mt-4 space-y-2 text-xs">
               {data.recentRuns.map((r, i) => (
