@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 export type NavItem = { label: string; href: string };
@@ -16,7 +17,7 @@ export function SidebarNav({ items }: { items: NavItem[] }) {
       {items.map((item) => {
         const active = isActive(pathname, item.href);
         return (
-          <a
+          <Link
             key={item.href}
             href={item.href}
             aria-current={active ? 'page' : undefined}
@@ -31,7 +32,7 @@ export function SidebarNav({ items }: { items: NavItem[] }) {
               className={active ? 'h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500' : 'h-1.5 w-1.5 shrink-0 rounded-full bg-transparent'}
             />
             {item.label}
-          </a>
+          </Link>
         );
       })}
     </nav>
@@ -45,7 +46,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
       {items.map((item) => {
         const active = isActive(pathname, item.href);
         return (
-          <a
+          <Link
             key={item.href}
             href={item.href}
             aria-current={active ? 'page' : undefined}
@@ -56,7 +57,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
             }
           >
             {item.label}
-          </a>
+          </Link>
         );
       })}
     </nav>

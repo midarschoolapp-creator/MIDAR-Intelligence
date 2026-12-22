@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ORG_TYPE_LABELS } from '@madar/agents';
 import { can } from '@madar/core';
@@ -147,9 +148,9 @@ export default async function InstitutionPage({ params }: { params: Promise<{ id
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="text-xs">
-        <a href="/dashboard/institutions" className="text-brand-700 hover:underline">
+        <Link href="/dashboard/institutions" className="text-brand-700 hover:underline">
           → رجوع إلى المؤسسات
-        </a>
+        </Link>
       </div>
 
       {org.isSample ? (

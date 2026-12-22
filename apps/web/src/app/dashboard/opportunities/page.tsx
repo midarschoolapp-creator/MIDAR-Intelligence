@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { requirePermission } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { getOpportunitiesData } from '@/lib/queries';
@@ -41,9 +42,9 @@ export default async function OpportunitiesPage() {
                 <li key={o.id} className="rounded-xl border border-line bg-surface p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <a href={`/dashboard/institutions/${o.orgId}`} className="font-semibold text-brand-700">
+                      <Link href={`/dashboard/institutions/${o.orgId}`} className="font-semibold text-brand-700">
                         {o.orgName}
-                      </a>
+                      </Link>
                       {o.isSample ? (
                         <span className="ms-2 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-800">تجريبي</span>
                       ) : null}
@@ -75,9 +76,9 @@ export default async function OpportunitiesPage() {
                 {rows.map((o) => (
                   <tr key={o.id} className="border-b border-black/5 align-top last:border-0">
                     <td className="py-3 pe-3">
-                      <a href={`/dashboard/institutions/${o.orgId}`} className="font-semibold text-brand-700 hover:underline">
+                      <Link href={`/dashboard/institutions/${o.orgId}`} className="font-semibold text-brand-700 hover:underline">
                         {o.orgName}
-                      </a>
+                      </Link>
                       {o.isSample ? (
                         <span className="ms-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800">تجريبي</span>
                       ) : null}

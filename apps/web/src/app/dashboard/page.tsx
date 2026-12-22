@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { eq } from 'drizzle-orm';
 import { permissionsFor, ROLE_LABELS, can } from '@madar/core';
 import { users } from '@madar/db';
@@ -116,9 +117,9 @@ export default async function DashboardPage({
             <div className="mt-1 text-xl font-bold text-navy-900 sm:text-2xl">{k.value}</div>
             <div className="mt-1 text-[11px] leading-4 text-ink-500">{k.hint}</div>
             {k.href ? (
-              <a href={k.href} className="mt-1 inline-block py-1 text-xs font-semibold text-brand-700 hover:underline">
+              <Link href={k.href} className="mt-1 inline-block py-1 text-xs font-semibold text-brand-700 hover:underline">
                 عرض ←
-              </a>
+              </Link>
             ) : null}
           </div>
         ))}
@@ -137,9 +138,9 @@ export default async function DashboardPage({
               ))}
             </div>
           )}
-          <a href="/dashboard/leads" className="mt-4 inline-block text-sm font-semibold text-brand-700 hover:underline">
+          <Link href="/dashboard/leads" className="mt-4 inline-block text-sm font-semibold text-brand-700 hover:underline">
             إدارة العملاء المحتملين ←
-          </a>
+          </Link>
         </section>
 
         <section className="rounded-2xl border border-black/5 bg-white p-6">
@@ -190,9 +191,9 @@ export default async function DashboardPage({
               ))}
             </ul>
           )}
-          <a href="/dashboard/sources" className="mt-4 inline-block text-sm font-semibold text-brand-700 hover:underline">
+          <Link href="/dashboard/sources" className="mt-4 inline-block text-sm font-semibold text-brand-700 hover:underline">
             مصادر البيانات ←
-          </a>
+          </Link>
         </section>
       </div>
 

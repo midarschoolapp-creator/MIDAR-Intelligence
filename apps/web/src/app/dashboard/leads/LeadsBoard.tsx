@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 export interface LeadCard {
@@ -86,9 +87,9 @@ function LeadItem({ lead, activities, canWrite }: { lead: LeadCard; activities: 
 
   return (
     <div className="rounded-xl border border-black/5 bg-white p-3 text-sm">
-      <a href={`/dashboard/institutions/${lead.orgId}`} className="font-semibold text-brand-700 hover:underline">
+      <Link href={`/dashboard/institutions/${lead.orgId}`} className="font-semibold text-brand-700 hover:underline">
         {lead.orgName}
-      </a>
+      </Link>
       <div className="mt-1 flex flex-wrap gap-1 text-[10px]">
         {lead.isSample ? <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">تجريبي</span> : null}
         {lead.governorate ? <span className="text-ink-500">{lead.governorate}</span> : null}

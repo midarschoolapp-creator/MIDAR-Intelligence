@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { requirePermission } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { searchWorkspace } from '@/lib/queries';
@@ -63,9 +64,9 @@ export default async function SearchPage({
                 {results.orgs.map((o) => (
                   <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface px-3 py-2">
                     <div>
-                      <a href={`/dashboard/institutions/${o.id}`} className="font-semibold text-brand-700 hover:underline">
+                      <Link href={`/dashboard/institutions/${o.id}`} className="font-semibold text-brand-700 hover:underline">
                         {o.name}
-                      </a>
+                      </Link>
                       {o.isSample ? (
                         <span className="ms-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800">تجريبي</span>
                       ) : null}
@@ -73,9 +74,9 @@ export default async function SearchPage({
                         {o.governorate ?? 'بلا محافظة'} — {o.type}
                       </span>
                     </div>
-                    <a href={`/dashboard/institutions/${o.id}`} className="text-xs font-semibold text-brand-700">
+                    <Link href={`/dashboard/institutions/${o.id}`} className="text-xs font-semibold text-brand-700">
                       فتح الملف ←
-                    </a>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -88,9 +89,9 @@ export default async function SearchPage({
               <ul className="mt-3 space-y-2 text-xs">
                 {results.opportunities.map((o) => (
                   <li key={o.id} className="rounded-lg bg-surface px-3 py-2 text-ink-700">
-                    <a href={`/dashboard/institutions/${o.orgId}`} className="font-semibold text-brand-700 hover:underline">
+                    <Link href={`/dashboard/institutions/${o.orgId}`} className="font-semibold text-brand-700 hover:underline">
                       {o.orgName}
-                    </a>{' '}
+                    </Link>{' '}
                     — {o.description} (ثقة {o.confidence}%)
                   </li>
                 ))}
@@ -105,9 +106,9 @@ export default async function SearchPage({
                 {results.competitors.map((c) => (
                   <li key={c.id} className="flex items-center justify-between gap-2 rounded-lg bg-surface px-3 py-2">
                     <span className="text-ink-900">{c.name}</span>
-                    <a href="/dashboard/competitors" className="text-xs font-semibold text-brand-700">
+                    <Link href="/dashboard/competitors" className="text-xs font-semibold text-brand-700">
                       عرض ←
-                    </a>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -121,9 +122,9 @@ export default async function SearchPage({
                 {results.sources.map((s) => (
                   <li key={s.id} className="flex items-center justify-between gap-2 rounded-lg bg-surface px-3 py-2">
                     <span className="text-ink-900">{s.name}</span>
-                    <a href="/dashboard/sources" className="text-xs font-semibold text-brand-700">
+                    <Link href="/dashboard/sources" className="text-xs font-semibold text-brand-700">
                       عرض ←
-                    </a>
+                    </Link>
                   </li>
                 ))}
               </ul>

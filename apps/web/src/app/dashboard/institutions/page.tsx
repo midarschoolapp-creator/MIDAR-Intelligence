@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { ORG_TYPE_LABELS } from '@madar/agents';
 import { YEMEN_GOVERNORATES } from '@madar/sources';
 import { can } from '@madar/core';
@@ -119,9 +120,9 @@ export default async function InstitutionsPage({
           >
             تطبيق الفلتر
           </button>
-          <a href="/dashboard/institutions" className="rounded-lg border border-black/10 px-4 py-2 text-sm text-ink-700 hover:bg-black/5">
+          <Link href="/dashboard/institutions" className="rounded-lg border border-black/10 px-4 py-2 text-sm text-ink-700 hover:bg-black/5">
             مسح
-          </a>
+          </Link>
           <span className="ms-auto text-xs text-ink-500">النتائج: {rows.length}</span>
         </div>
       </form>
@@ -138,9 +139,9 @@ export default async function InstitutionsPage({
               {rows.map((o) => (
                 <li key={o.id} className="rounded-xl border border-line bg-surface p-3">
                   <div className="flex items-start justify-between gap-2">
-                    <a href={`/dashboard/institutions/${o.id}`} className="font-semibold leading-6 text-brand-700">
+                    <Link href={`/dashboard/institutions/${o.id}`} className="font-semibold leading-6 text-brand-700">
                       {o.name}
-                    </a>
+                    </Link>
                     {o.score === null ? (
                       <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] text-ink-500">لم يُحلَّل</span>
                     ) : (
@@ -197,9 +198,9 @@ export default async function InstitutionsPage({
                 {rows.map((o) => (
                   <tr key={o.id} className="border-b border-black/5 align-middle last:border-0">
                     <td className="py-3 pe-3">
-                      <a href={`/dashboard/institutions/${o.id}`} className="font-semibold text-brand-700 hover:underline">
+                      <Link href={`/dashboard/institutions/${o.id}`} className="font-semibold text-brand-700 hover:underline">
                         {o.name}
-                      </a>
+                      </Link>
                       <div className="mt-1 flex flex-wrap gap-1">
                         {o.isSample ? (
                           <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800">بيانات تجريبية</span>

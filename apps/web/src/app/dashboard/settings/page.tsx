@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { requirePermission } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { getSettingsData } from '@/lib/queries';
@@ -83,15 +84,15 @@ export default async function SettingsPage() {
           <li>• كل إجراء حساس يحتاج صلاحية في الخادم، والإجراءات الخارجية تحتاج موافقة بشرية ولا تُرسل تلقائيًا.</li>
         </ul>
         <div className="mt-4 flex flex-wrap gap-2">
-          <a href="/dashboard/account" className="rounded-lg border border-brand-100 bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-100">
+          <Link href="/dashboard/account" className="rounded-lg border border-brand-100 bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-100">
             تغيير كلمة المرور
-          </a>
-          <a href="/dashboard/approvals" className="rounded-lg border border-brand-100 bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-100">
+          </Link>
+          <Link href="/dashboard/approvals" className="rounded-lg border border-brand-100 bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-100">
             طابور الموافقات
-          </a>
-          <a href="/dashboard/reports" className="rounded-lg border border-brand-100 bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-100">
+          </Link>
+          <Link href="/dashboard/reports" className="rounded-lg border border-brand-100 bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-100">
             التقارير والتكاليف
-          </a>
+          </Link>
         </div>
       </section>
 
