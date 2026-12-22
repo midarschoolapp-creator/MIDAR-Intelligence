@@ -67,12 +67,19 @@ body {
   background-color: var(--color-surface);
   color: var(--color-ink-900);
   font-feature-settings: "ss01" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  text-align: start;
+  line-height: 1.65;
 }
 
 h1,
 h2,
 h3 {
   letter-spacing: -0.01em;
+  line-height: 1.25;
+  font-weight: 700;
 }
 
 ::selection {
