@@ -49,6 +49,8 @@ export interface InvestigateDeps {
   wait?: (ms: number) => Promise<void>;
   now?: () => number;
   robotsCheck?: (url: string) => Promise<'allowed' | 'disallowed' | 'unreachable'>;
+  /** فتح الصفحة بمتصفح (JavaScript) وإعادة HTML بعد تنفيذ السكربتات. يعيد null عند الفشل. */
+  renderHtml?: (url: string) => Promise<string | null>;
 }
 
 export interface InvestigateOptions {
@@ -65,6 +67,17 @@ export interface InvestigateOptions {
   pageTimeoutMs?: number;
   /** رابط موقع يضيفه المستخدم يدويًا */
   websiteOverride?: string | null;
+  /** فتح الصفحة الرئيسية بمتصفح دائمًا (للاختبار والتشخيص) */
+  forceRender?: boolean;
+  /** حد الصفحات التي تُفتح بمتصفح في التحقيق الواحد */
+  maxRenderedPages?: number;
+}
+
+/** هل الصفحة تعتمد على JavaScript؟ (نص ظاهر شبه معدوم رغم وجود سكربتات) */
+export function looksJavaScriptDependent(html: string): boolean {
+  const text = htmlToText(html).replace(/\s+/g, ' ').trim();
+  if (text.length < 350) return true;
+  return false;
 }
 
 export function hostOf(url: string): string {
@@ -283,6 +296,8 @@ export async function investigateOrganization(
   let websiteFromSearch = false;
   let websiteCrawled = false;
   const candidateBox: { current: { url: string; title: string; snippet: string } | null } = { current: null };
+  const maxRenderedPages = options.maxRenderedPages ?? 3;
+  let renderedPages = 0;
 
   const timeLeft = () => deadline - now();
 
@@ -368,9 +383,27 @@ export async function investigateOrganization(
           return { record, html: null };
         }
         const raw = await res.text();
-        const html = raw.length > 800_000 ? raw.slice(0, 800_000) : raw;
+        let html = raw.length > 800_000 ? raw.slice(0, 800_000) : raw;
         record.status = 'fetched';
         if (res.url && res.url !== rawUrl) record.finalUrl = res.url;
+        // الصفحات التي تعمل ببرنامج (JavaScript) تُفتح بمتصفح إذا توفر.
+        if (
+          deps.renderHtml &&
+          renderedPages < maxRenderedPages &&
+          (kind === 'homepage' || kind === 'official_website' || kind === 'internal_page') &&
+          (options.forceRender || looksJavaScriptDependent(html))
+        ) {
+          renderedPages += 1;
+          try {
+            const rendered = await deps.renderHtml(record.finalUrl ?? rawUrl);
+            if (rendered && rendered.length > 0) {
+              html = rendered.length > 800_000 ? rendered.slice(0, 800_000) : rendered;
+              record.rendered = true;
+            }
+          } catch {
+            // نُبقي HTML الثابت كما هو.
+          }
+        }
         return { record, html };
       } catch (error) {
         const isTimeout = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
@@ -743,6 +776,7 @@ export async function investigateOrganization(
     websitesFound: websiteHits.length,
     contactHints: totalHints,
     verifiedContacts,
+    renderedPages,
   };
 
   const summaryParts: string[] = [];

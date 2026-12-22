@@ -504,6 +504,9 @@ export default async function InstitutionPage({ params }: { params: Promise<{ id
                       <span className="text-xs text-ink-500">{CHANNEL_LABELS[c.channel] ?? c.channel}</span>
                       <div className="flex flex-wrap items-center gap-2">
                         {ev?.label ? <span className="text-[11px] text-ink-500">{ev.label}</span> : null}
+                        {ev?.reviewStatus === 'confirmed' ? (
+                          <span className="rounded bg-brand-50 px-2 py-0.5 text-[11px] text-brand-700">أكّده المستخدم</span>
+                        ) : null}
                         {ev ? (
                           <span
                             className={`rounded px-2 py-0.5 text-[11px] ${

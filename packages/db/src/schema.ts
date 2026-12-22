@@ -646,6 +646,7 @@ export const RESEARCH_SOURCE_STATUSES_DB = [
 ] as const;
 export const EVIDENCE_CHANNELS_DB = ['phone', 'whatsapp', 'email', 'address', 'website', 'social', 'other'] as const;
 export const EVIDENCE_STATUSES_DB = ['official_verified', 'single_source', 'declared_whatsapp'] as const;
+export const CONTACT_REVIEW_STATUSES_DB = ['pending', 'confirmed', 'rejected'] as const;
 
 /** تشغيل تحقيق واحد لمؤسسة: الحالة والعدّادات وأسباب النقص. */
 export const researchRuns = sqliteTable(
@@ -726,6 +727,10 @@ export const contactEvidence = sqliteTable(
     evidenceText: text('evidence_text'),
     confidence: integer('confidence').notNull().default(0),
     status: text('status', { enum: EVIDENCE_STATUSES_DB }).notNull().default('single_source'),
+    /** قرار المراجعة البشرية: pending لم يُراجع، confirmed أكده المستخدم، rejected رفضه */
+    reviewStatus: text('review_status', { enum: CONTACT_REVIEW_STATUSES_DB }).notNull().default('pending'),
+    reviewedBy: text('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+    reviewedAt: integer('reviewed_at', { mode: 'timestamp_ms' }),
     timesSeen: integer('times_seen').notNull().default(1),
     firstSeenAt: integer('first_seen_at', { mode: 'timestamp_ms' })
       .notNull()

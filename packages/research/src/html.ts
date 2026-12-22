@@ -101,9 +101,25 @@ export function extractHrefs(html: string): string[] {
   while ((m = re.exec(cleaned)) !== null) {
     const hrefMatch = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(m[0]);
     const raw = hrefMatch?.[1] ?? hrefMatch?.[2] ?? hrefMatch?.[3];
-    if (raw !== undefined) out.push(decodeEntities(raw).trim());
+    if (raw !== undefined) out.push(sanitizeHref(decodeEntities(raw)));
   }
   return out;
+}
+
+/** تنظيف href من علامات التنصيص الزائدة التي تُنتجها بعض الصفحات المبنية بجافاسكربت: href=""/contact/"" */
+export function sanitizeHref(href: string): string {
+  // بعض الصفحات المبنية بجافاسكربت تكتب الروابط بهيئة escape: href=\"/contact/\"
+  let value = href.trim().replace(/\\+(["'])/g, '$1').replace(/^\\+|\\+$/g, '').trim();
+  for (let i = 0; i < 3; i += 1) {
+    const next = value
+      .replace(/^["'\u201c\u201d\u2018\u2019]+/, '')
+      .replace(/["'\u201c\u201d\u2018\u2019]+$/, '')
+      .replace(/^\\+|\\+$/g, '')
+      .trim();
+    if (next === value) break;
+    value = next;
+  }
+  return value;
 }
 
 export interface ParsedLink {
@@ -113,7 +129,7 @@ export interface ParsedLink {
 
 export function resolveUrl(href: string, baseUrl: string): string | null {
   if (!href) return null;
-  const trimmed = href.trim();
+  const trimmed = sanitizeHref(href);
   if (!trimmed || trimmed.startsWith('#')) return null;
   if (/^(javascript|data|blob|mailto|tel|whatsapp|sms):/i.test(trimmed)) return null;
   try {

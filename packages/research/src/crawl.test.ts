@@ -230,3 +230,30 @@ test('mergeHits: whatsapp wins over same phone; independent hosts verify', () =>
   assert.equal(verified!.status, 'official_verified');
   assert.equal(verified!.sourceKind, 'homepage');
 });
+
+test('investigate: JavaScript-dependent homepage is rendered with browser fallback', async () => {
+  const shell = `<!doctype html><html><head><title>مدرسة النور</title></head><body><div id="root"></div><script src="/app.js"></script></body></html>`;
+  const rendered = `<!doctype html><html><head><title>مدرسة النور</title></head><body>
+    <h1>مدرسة النور الأهلية</h1><p>للتواصل واتساب: 0777123456</p><a href="mailto:info@alnoor.example">راسلنا</a></body></html>`;
+  const fetchImpl = mockFetch({ 'https://spa.example/': () => htmlPage(shell) });
+  let called = 0;
+  const result = await investigateOrganization(
+    { id: 'o6', name: 'مدرسة النور الأهلية', website: 'https://spa.example/' },
+    {
+      fetchImpl,
+      searchProvider: null,
+      robotsCheck: allowAll,
+      wait: noWait,
+      now: Date.now,
+      renderHtml: async () => {
+        called += 1;
+        return rendered;
+      },
+    },
+    { maxPages: 2, budgetMs: 5000 },
+  );
+  assert.equal(called, 1);
+  assert.equal(result.stats.renderedPages, 1);
+  assert.ok(result.hits.find((h) => h.channel === 'whatsapp' && h.normalizedValue === '+967777123456'));
+  assert.ok(result.hits.find((h) => h.channel === 'email' && h.value === 'info@alnoor.example'));
+});

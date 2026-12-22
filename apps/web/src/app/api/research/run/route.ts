@@ -3,6 +3,7 @@ import { can } from '@madar/core';
 import { normalizeWebsite, runOrganizationResearch } from '@madar/research';
 import { getSession } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { getRenderHtml } from '@/lib/browser';
 
 export const runtime = 'nodejs';
 
@@ -17,9 +18,9 @@ export async function POST(request: Request): Promise<NextResponse> {
     return jsonError('forbidden', 'لا تملك صلاحية تشغيل التحقيق.', 403);
   }
 
-  let body: { orgId?: unknown; website?: unknown };
+  let body: { orgId?: unknown; website?: unknown; forceRender?: unknown };
   try {
-    body = (await request.json()) as { orgId?: unknown; website?: unknown };
+    body = (await request.json()) as { orgId?: unknown; website?: unknown; forceRender?: unknown };
   } catch {
     return jsonError('bad_request', 'طلب غير صالح.', 400);
   }
@@ -36,6 +37,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     const result = await runOrganizationResearch(getDb(), session.tid, session.sub, orgId, {
       websiteOverride,
+      renderHtml: getRenderHtml(),
+      forceRender: body.forceRender === true,
     });
     if (!result) return jsonError('not_found', 'المؤسسة غير موجودة في مساحة العمل.', 404);
     return NextResponse.json({ ok: true, result });

@@ -85,6 +85,8 @@ export interface PageRecord {
   depth: number;
   contactHints: number;
   error?: string;
+  /** فُتحت الصفحة بمتصفح (JavaScript) بدل الجلب الثابت */
+  rendered?: boolean;
 }
 
 export interface SearchResultItem {
@@ -128,6 +130,8 @@ export interface ResearchStats {
   contactHints: number;
   /** هل وُجدت معلومة تواصل مؤكدة من أكثر من مصدر؟ */
   verifiedContacts: number;
+  /** عدد الصفحات التي فُتحت بمتصفح (JavaScript) بعد فشل القراءة الثابتة */
+  renderedPages: number;
 }
 
 export interface InvestigateResult {

@@ -1,9 +1,15 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "madar-intelligence",
-  "main": ".open-next/worker.js",
+  "main": "./worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // متصفح Cloudflare لفتح الصفحات التي تعمل ببرنامج (JavaScript) — حدود الخطة المجانية: 10 دقائق يوميًا.
+  "browser": { "binding": "BROWSER" },
+  // مهمة مجدولة يوميًا 03:00 UTC (06:00 بتوقيت صنعاء): إعادة فحص أقدم المؤسسات فحصًا.
+  "triggers": { "crons": ["0 3 * * *"] },
+  // ربط العامل بنفسه حتى تستدعي المهمة المجدولة مسار إعادة الفحص.
+  "services": [{ "binding": "SELF", "service": "madar-intelligence" }],
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"

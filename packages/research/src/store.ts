@@ -6,7 +6,7 @@
  * - contacts: القناة النهائية المعروضة (تُحدَّث ولا تُمحى القيم القديمة).
  */
 
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
 import {
   contactEvidence,
   contacts,
@@ -26,6 +26,8 @@ import type { ResearchStats, SearchProvider, SearchQueryRecord } from './types';
 import { createDefaultSearchProvider } from './search';
 
 export interface RunResearchOptions extends InvestigateOptions {
+  /** فتح الصفحات التي تعمل ببرنامج (JavaScript) عبر متصفح Cloudflare */
+  renderHtml?: InvestigateDeps['renderHtml'];
   searchProvider?: SearchProvider | null;
   fetchImpl?: typeof fetch;
   now?: () => number;
@@ -134,11 +136,14 @@ async function persistResearchResult(
     }
 
     const contactChannel = hit.channel;
+    const existingRejected =
+      existing && existing.reviewStatus === 'rejected';
     if (
-      contactChannel === 'phone' ||
+      !existingRejected &&
+      (contactChannel === 'phone' ||
       contactChannel === 'whatsapp' ||
       contactChannel === 'email' ||
-      contactChannel === 'social'
+      contactChannel === 'social')
     ) {
       await db
         .insert(contacts)
@@ -259,8 +264,11 @@ export async function runOrganizationResearch(
         now: options.now,
         wait: options.wait,
         robotsCheck: options.robotsCheck,
+        renderHtml: options.renderHtml,
       },
       {
+        forceRender: options.forceRender,
+        maxRenderedPages: options.maxRenderedPages,
         maxPages: options.maxPages,
         maxSocialPages: options.maxSocialPages,
         maxSearchQueries: options.maxSearchQueries,
@@ -349,6 +357,8 @@ export interface OrgResearchView {
     evidenceText: string | null;
     confidence: number;
     status: string;
+    reviewStatus: string;
+    reviewedAt: Date | null;
     timesSeen: number;
     firstSeenAt: Date;
     lastSeenAt: Date;
@@ -419,6 +429,8 @@ export async function getOrgResearch(db: Database, tenantId: string, orgId: stri
       evidenceText: e.evidenceText,
       confidence: e.confidence,
       status: e.status,
+      reviewStatus: e.reviewStatus,
+      reviewedAt: e.reviewedAt ?? null,
       timesSeen: e.timesSeen,
       firstSeenAt: e.firstSeenAt,
       lastSeenAt: e.lastSeenAt,
@@ -435,4 +447,176 @@ export async function getOrgResearch(db: Database, tenantId: string, orgId: stri
       error: s.error,
     })),
   };
+}
+
+// ---------------------------------------------------------------------------
+// طابور المراجعة البشرية: تأكيد أو رفض دليل تواصل
+// ---------------------------------------------------------------------------
+
+export interface ReviewQueueItem {
+  evidenceId: string;
+  orgId: string;
+  orgName: string;
+  channel: string;
+  value: string;
+  label: string | null;
+  status: string;
+  reviewStatus: string;
+  sourceKind: string;
+  platform: string | null;
+  sourceUrl: string;
+  evidenceText: string | null;
+  confidence: number;
+  firstSeenAt: Date;
+  lastSeenAt: Date;
+}
+
+/** الأدلة التي تحتاج قرارًا بشريًا: لم تُراجع بعد وليست مؤكدة من مصدرين. */
+export async function listReviewQueue(db: Database, tenantId: string, limit = 100): Promise<ReviewQueueItem[]> {
+  const rows = await db
+    .select({
+      evidenceId: contactEvidence.id,
+      orgId: contactEvidence.orgId,
+      orgName: organizations.name,
+      channel: contactEvidence.channel,
+      value: contactEvidence.value,
+      label: contactEvidence.label,
+      status: contactEvidence.status,
+      reviewStatus: contactEvidence.reviewStatus,
+      sourceKind: contactEvidence.sourceKind,
+      platform: contactEvidence.platform,
+      sourceUrl: contactEvidence.sourceUrl,
+      evidenceText: contactEvidence.evidenceText,
+      confidence: contactEvidence.confidence,
+      firstSeenAt: contactEvidence.firstSeenAt,
+      lastSeenAt: contactEvidence.lastSeenAt,
+    })
+    .from(contactEvidence)
+    .innerJoin(organizations, eq(organizations.id, contactEvidence.orgId))
+    .where(
+      and(
+        eq(contactEvidence.tenantId, tenantId),
+        eq(contactEvidence.reviewStatus, 'pending'),
+        ne(contactEvidence.status, 'official_verified'),
+      ),
+    )
+    .orderBy(asc(contactEvidence.createdAt))
+    .limit(limit);
+  return rows;
+}
+
+export interface ReviewDecisionResult {
+  ok: boolean;
+  reason?: 'not_found' | 'already_reviewed';
+  reviewStatus?: string;
+}
+
+/** تسجيل قرار بشري على دليل تواصل: تأكيد يُبقي القناة موثقة بشريًا، ورفض يزيلها من قنوات التواصل. */
+export async function decideEvidence(
+  db: Database,
+  tenantId: string,
+  userId: string,
+  evidenceId: string,
+  decision: 'confirm' | 'reject',
+): Promise<ReviewDecisionResult> {
+  const [ev] = await db
+    .select()
+    .from(contactEvidence)
+    .where(and(eq(contactEvidence.id, evidenceId), eq(contactEvidence.tenantId, tenantId)))
+    .limit(1);
+  if (!ev) return { ok: false, reason: 'not_found' };
+  if (ev.reviewStatus !== 'pending') return { ok: false, reason: 'already_reviewed' };
+
+  const nowDate = new Date();
+  const reviewStatus = decision === 'confirm' ? 'confirmed' : 'rejected';
+  await db
+    .update(contactEvidence)
+    .set({ reviewStatus, reviewedBy: userId, reviewedAt: nowDate })
+    .where(eq(contactEvidence.id, ev.id));
+
+  // قنوات جدول contacts لا تشمل العناوين؛ نزامن فقط القنوات المشتركة.
+  type ContactChannel = 'phone' | 'whatsapp' | 'email' | 'website' | 'social';
+  const contactChannels: string[] = ['phone', 'whatsapp', 'email', 'website', 'social'];
+  if (contactChannels.includes(ev.channel)) {
+    const contactChannel = ev.channel as ContactChannel;
+    const normalized = ev.channel === 'email' ? ev.normalizedValue.toLowerCase() : ev.normalizedValue;
+    const where = and(
+      eq(contacts.orgId, ev.orgId),
+      eq(contacts.channel, contactChannel),
+      eq(contacts.value, normalized.slice(0, 500)),
+    );
+    if (decision === 'confirm') {
+      await db.update(contacts).set({ verifiedAt: nowDate }).where(where);
+    } else {
+      await db.delete(contacts).where(where);
+    }
+  }
+
+  await recordAudit(db, {
+    tenantId,
+    actorType: 'user',
+    actorId: userId,
+    action: decision === 'confirm' ? 'research.evidence_confirmed' : 'research.evidence_rejected',
+    entityType: 'contact_evidence',
+    entityId: ev.id,
+    before: { reviewStatus: 'pending', channel: ev.channel, value: ev.value },
+    after: { reviewStatus, orgId: ev.orgId, sourceUrl: ev.sourceUrl },
+  });
+
+  return { ok: true, reviewStatus };
+}
+
+// ---------------------------------------------------------------------------
+// إعادة الفحص المجدول: أقدم المؤسسات فحصًا أولًا
+// ---------------------------------------------------------------------------
+
+export interface RecheckSummary {
+  orgId: string;
+  orgName: string;
+  status: string;
+  contactsStatus: string;
+  error?: string;
+}
+
+/** إعادة تحقيق للمؤسسات الحقيقية الأقدم فحصًا (بحد أقصى لكل تشغيل). */
+export async function recheckDueOrganizations(
+  db: Database,
+  options: RunResearchOptions & { tenantId?: string | null; limit?: number } = {},
+): Promise<RecheckSummary[]> {
+  const limit = options.limit ?? 5;
+  const lastRun = sql<number | null>`max(${researchRuns.startedAt})`;
+  const base = db
+    .select({
+      id: organizations.id,
+      tenantId: organizations.tenantId,
+      name: organizations.name,
+      website: organizations.website,
+      lastRun,
+    })
+    .from(organizations)
+    .leftJoin(researchRuns, eq(researchRuns.orgId, organizations.id))
+    .where(and(eq(organizations.isSample, false), options.tenantId ? eq(organizations.tenantId, options.tenantId) : undefined))
+    .groupBy(organizations.id)
+    .having(sql`${organizations.website} is not null or max(${researchRuns.startedAt}) is not null`)
+    .orderBy(sql`max(${researchRuns.startedAt}) asc`)
+    .limit(limit);
+  const candidates = await base;
+
+  const out: RecheckSummary[] = [];
+  for (const org of candidates) {
+    if (!org.website && org.lastRun == null) continue; // لا مصدر معروف ولم يُفحص سابقًا
+    try {
+      const res = await runOrganizationResearch(db, org.tenantId, 'schedule', org.id, options);
+      if (res) out.push({ orgId: org.id, orgName: org.name, status: res.status, contactsStatus: res.contactsStatus });
+    } catch (error) {
+      out.push({
+        orgId: org.id,
+        orgName: org.name,
+        status: 'failed',
+        contactsStatus: 'not_completed',
+        error: error instanceof Error ? error.message.slice(0, 200) : 'unknown',
+      });
+    }
+  }
+  return out;
 }

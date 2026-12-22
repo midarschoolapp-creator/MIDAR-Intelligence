@@ -8,6 +8,7 @@ const NAV_SECTIONS: NavItem[] = [
   { label: 'العقل المركزي', href: '/dashboard/brain' },
   { label: 'البحث', href: '/dashboard/search' },
   { label: 'المؤسسات', href: '/dashboard/institutions' },
+  { label: 'مراجعة بيانات التواصل', href: '/dashboard/research/reviews' },
   { label: 'العملاء المحتملون', href: '/dashboard/leads' },
   { label: 'الفرص', href: '/dashboard/opportunities' },
   { label: 'المنافسون', href: '/dashboard/competitors' },
