@@ -15,6 +15,7 @@ import {
   leadScores,
   leads,
   memberships,
+  users,
   opportunities,
   organizations,
   orgLocations,
@@ -170,11 +171,14 @@ export async function getLeadsData(db: Database, tenantId: string) {
       orgType: organizations.type,
       isSample: organizations.isSample,
       stage: leads.stage,
+      ownerUserId: leads.ownerUserId,
+      ownerName: users.name,
       nextFollowUpAt: leads.nextFollowUpAt,
       updatedAt: leads.updatedAt,
     })
     .from(leads)
     .innerJoin(organizations, eq(organizations.id, leads.orgId))
+    .leftJoin(users, eq(users.id, leads.ownerUserId))
     .where(eq(leads.tenantId, tenantId))
     .orderBy(desc(leads.updatedAt))
     .limit(200);
@@ -194,8 +198,11 @@ export async function getLeadsData(db: Database, tenantId: string) {
             summary: activities.summary,
             outcome: activities.outcome,
             occurredAt: activities.occurredAt,
+            createdByUserId: activities.createdByUserId,
+            createdByName: users.name,
           })
           .from(activities)
+          .leftJoin(users, eq(users.id, activities.createdByUserId))
           .where(inArray(activities.leadId, c))
           .orderBy(desc(activities.occurredAt))
           .limit(200),

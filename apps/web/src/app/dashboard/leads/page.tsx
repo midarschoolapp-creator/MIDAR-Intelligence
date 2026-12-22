@@ -21,6 +21,7 @@ export default async function LeadsPage() {
     isSample: l.isSample,
     governorate: l.governorate,
     stage: l.stage,
+    ownerName: l.ownerName ?? null,
     nextFollowUpAt: l.nextFollowUpAt ? l.nextFollowUpAt.toISOString() : null,
     updatedAt: l.updatedAt.toISOString(),
   }));
@@ -31,6 +32,7 @@ export default async function LeadsPage() {
     summary: a.summary,
     outcome: a.outcome,
     occurredAt: a.occurredAt.toISOString(),
+    createdByName: a.createdByName ?? null,
   }));
   const availableOrgs = data.availableOrgs.map((o) => ({ id: o.id, name: o.name, isSample: o.isSample }));
 
@@ -60,7 +62,8 @@ export default async function LeadsPage() {
               const lead = data.leads.find((l) => l.id === a.leadId);
               return (
                 <li key={a.id} className="rounded-lg bg-surface px-3 py-2">
-                  <span className="font-semibold text-ink-900">{lead?.orgName ?? 'عميل'}</span> — {a.summary}
+                  <span className="font-semibold text-ink-900">{lead?.orgName ?? 'عميل'}</span>
+                  {a.createdByName ? <span className="text-brand-700"> — {a.createdByName}</span> : null} — {a.summary}
                   {a.outcome ? ` — النتيجة: ${a.outcome}` : ''}
                 </li>
               );

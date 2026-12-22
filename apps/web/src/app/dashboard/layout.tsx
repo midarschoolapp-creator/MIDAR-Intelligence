@@ -1,7 +1,11 @@
 import { can, ROLE_LABELS } from '@madar/core';
+import { eq } from 'drizzle-orm';
+import { users } from '@madar/db';
 import { requireSession } from '@/lib/auth';
+import { getDb } from '@/lib/db';
 import MidarMark from '@/components/MidarMark';
-import { MobileNav, SidebarNav, type NavItem } from '@/components/SidebarNav';
+import BottomNav from '@/components/BottomNav';
+import { SidebarNav, type NavItem } from '@/components/SidebarNav';
 
 const NAV_SECTIONS: NavItem[] = [
   { label: 'لوحة القيادة', href: '/dashboard' },
@@ -24,6 +28,17 @@ const NAV_SECTIONS: NavItem[] = [
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
   const navItems = NAV_SECTIONS.filter((i) => i.href !== '/dashboard/team' || can(session.role, 'users:manage'));
+  const [me] = await getDb()
+    .select({ name: users.name })
+    .from(users)
+    .where(eq(users.id, session.sub))
+    .limit(1);
+  const initials = (me?.name ?? 'م')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p.charAt(0))
+    .join('');
 
   return (
     <div className="flex min-h-screen">
@@ -69,16 +84,18 @@ export default async function DashboardLayout({ children }: { children: React.Re
                 <div className="text-[10px] text-brand-200">من مدار SCHOOL</div>
               </div>
             </div>
-            <form method="post" action="/api/auth/logout">
-              <button type="submit" className="rounded-lg border border-white/20 px-3 py-1.5 text-xs text-white">
-                خروج
-              </button>
-            </form>
+            <a
+              href="/dashboard/account"
+              aria-label="الحساب"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-white/10 text-sm font-bold text-white"
+            >
+              {initials || 'م'}
+            </a>
           </div>
-          <MobileNav items={navItems} />
         </header>
-        <main className="flex-1 px-4 py-5 md:px-10 md:py-8">{children}</main>
-        <footer className="border-t border-line px-4 py-4 text-center text-[11px] text-ink-500 md:px-10">
+        <main className="flex-1 px-4 py-5 pb-24 md:px-10 md:py-8 md:pb-8">{children}</main>
+        <BottomNav items={navItems} />
+        <footer className="hidden border-t border-line px-4 py-4 text-center text-[11px] text-ink-500 md:block md:px-10">
           Madar Intelligence — منظومة ذكاء أعمال تابعة لمدار SCHOOL · البيانات من مصادرها وتُعرض كما هي
         </footer>
       </div>

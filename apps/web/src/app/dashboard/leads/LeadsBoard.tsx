@@ -11,6 +11,7 @@ export interface LeadCard {
   isSample: boolean;
   governorate: string | null;
   stage: string;
+  ownerName: string | null;
   nextFollowUpAt: string | null;
   updatedAt: string;
 }
@@ -22,6 +23,7 @@ export interface LeadActivity {
   summary: string;
   outcome: string | null;
   occurredAt: string;
+  createdByName: string | null;
 }
 
 const STAGES: Array<{ key: string; label: string }> = [
@@ -91,8 +93,16 @@ function LeadItem({ lead, activities, canWrite }: { lead: LeadCard; activities: 
         {lead.isSample ? <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">تجريبي</span> : null}
         {lead.governorate ? <span className="text-ink-500">{lead.governorate}</span> : null}
       </div>
+      {lead.ownerName ? (
+        <div className="mt-1 text-[11px] text-ink-500">المندوب المسؤول: {lead.ownerName}</div>
+      ) : null}
       {lead.nextFollowUpAt ? (
         <div className="mt-1 text-[11px] text-ink-500">المتابعة التالية: {formatDate(lead.nextFollowUpAt)}</div>
+      ) : null}
+      {activities.some((a) => a.createdByName && a.createdByName !== lead.ownerName) ? (
+        <div className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-[10px] text-amber-800">
+          تم التواصل من قبل: {Array.from(new Set(activities.map((a) => a.createdByName).filter(Boolean))).join('، ')}
+        </div>
       ) : null}
 
       {canWrite ? (
@@ -186,6 +196,7 @@ function LeadItem({ lead, activities, canWrite }: { lead: LeadCard; activities: 
           {activities.slice(0, 3).map((a) => (
             <li key={a.id}>
               <span className="text-ink-700">{ACTIVITY_TYPES.find((t) => t.key === a.type)?.label ?? a.type}:</span>{' '}
+              {a.createdByName ? <span className="font-semibold text-brand-700">{a.createdByName} — </span> : null}
               {a.summary} — {formatDate(a.occurredAt)}
             </li>
           ))}

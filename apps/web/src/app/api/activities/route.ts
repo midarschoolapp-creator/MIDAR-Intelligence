@@ -48,11 +48,15 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const db = getDb();
   const [lead] = await db
-    .select({ id: leads.id })
+    .select({ id: leads.id, ownerUserId: leads.ownerUserId })
     .from(leads)
     .where(and(eq(leads.id, leadId), eq(leads.tenantId, session.tid)))
     .limit(1);
   if (!lead) return jsonError('not_found', 'العميل غير موجود في مساحة العمل.', 404);
+
+  if (!lead.ownerUserId) {
+    await db.update(leads).set({ ownerUserId: session.sub, updatedAt: new Date() }).where(eq(leads.id, leadId));
+  }
 
   const [created] = await db
     .insert(activities)
