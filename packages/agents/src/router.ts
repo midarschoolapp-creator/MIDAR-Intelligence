@@ -33,30 +33,29 @@ export function normalizeArabic(text: string): string {
     .trim();
 }
 
+/** بالاسم الموحّد كما هو مخزّن في قاعدة البيانات (مطابق لـ YEMEN_GOVERNORATES في @madar/sources). */
 const GOVERNORATES = [
-  'امانه العاصمه',
-  'صنعاء',
-  'عدن',
-  'تعز',
-  'الحديده',
-  'حضرموت',
-  'إب',
-  'حجه',
-  'ذمار',
-  'لحج',
-  'أبين',
-  'شبوه',
-  'المهره',
-  'مأرب',
-  'الجوف',
-  'عمران',
-  'الضالع',
-  'البيضاء',
-  'صعده',
-  'سقطرى',
-  'ريمه',
-  'المحويت',
+  'أمانة العاصمة', 'صنعاء', 'عدن', 'تعز', 'الحديدة', 'حضرموت', 'إب', 'حجة', 'ذمار', 'لحج', 'أبين',
+  'شبوة', 'المهرة', 'مأرب', 'الجوف', 'عمران', 'الضالع', 'البيضاء', 'صعدة', 'سقطرى', 'ريمة', 'المحويت',
 ];
+
+/**
+ * نمط يطابق الكلمة مستقلةً، مع السماح بالحروف الملتصقة قبلها (و، ف، ب، ل، ك، لل).
+ * يمنع مطابقة «اب» داخل «ابحث» أو «كم» داخل «عليكم».
+ */
+function wholeWord(word: string): RegExp {
+  const norm = normalizeArabic(word);
+  const forms = norm.startsWith('ال') ? `(?:[بلك]?${norm}|لل${norm.slice(2)})` : `[بلك]?${norm}`;
+  return new RegExp(`(?<=^|\\s)[وف]?${forms}(?=\\s|$)`);
+}
+
+const GOVERNORATE_PATTERNS = GOVERNORATES.map((name) => ({ name, pattern: wholeWord(name) }));
+
+/** الكلمات القصيرة جدًا تُطابق مستقلةً فقط؛ الأطول تُطابق داخل الكلمة لتشمل تصريفاتها. */
+function mentions(normalizedText: string, word: string): boolean {
+  const norm = normalizeArabic(word);
+  return norm.length <= 2 ? wholeWord(norm).test(normalizedText) : normalizedText.includes(norm);
+}
 
 const ORG_TYPE_SYNONYMS: Array<{ type: OrgTypeDb; words: string[] }> = [
   { type: 'school', words: ['مدارس', 'مدرسه', 'مدرسة'] },
@@ -88,6 +87,7 @@ const STOPWORDS = new Set([
   'بيانات', 'مساعده', 'ماذا', 'كيف', 'مرحبا', 'اهلا', 'السلام', 'عليكم', 'من', 'انت', 'شغل', 'وضع', 'لـ', 'عن', 'مكرر', 'مكرره',
   'لغه', 'تدريب', 'مركز', 'مراكز', 'تحفيظ', 'قران', 'اكاديميه', 'حضانه', 'روضه', 'جيد', 'جيده', 'ممتاز', 'واعد', 'محتمل', 'محتملين',
   'عملاء', 'عميل', 'كل', 'جميع', 'معلومات', 'معلومه', 'بيانات', 'لديك', 'لديكم', 'المنصه', 'هنا', 'الان', 'الذي', 'اللي', 'عنه',
+  'واتساب', 'الواتساب', 'عبر',
 ]);
 
 const NORMALIZED_STOPWORDS = new Set(Array.from(STOPWORDS).map((w) => normalizeArabic(w)));
@@ -111,9 +111,11 @@ export function routeCommand(text: string): RouteResult {
   const norm = normalizeArabic(text);
 
   let governorate: string | undefined;
-  for (const g of GOVERNORATES.map((item) => normalizeArabic(item))) {
-    if (norm.includes(g)) {
-      governorate = g;
+  let withoutGovernorate = norm;
+  for (const { name, pattern } of GOVERNORATE_PATTERNS) {
+    if (pattern.test(norm)) {
+      governorate = name;
+      withoutGovernorate = norm.replace(pattern, ' ');
       break;
     }
   }
@@ -126,7 +128,7 @@ export function routeCommand(text: string): RouteResult {
     }
   }
 
-  const has = (list: string[]) => list.some((w) => norm.includes(normalizeArabic(w)));
+  const has = (list: string[]) => list.some((w) => mentions(norm, w));
 
   // ترتيب الأولوية: المسودة (إجراء خارجي محتمل) ثم التحقق ثم التحليل ثم التقرير ثم الاكتشاف.
   const agents: AgentKey[] = [];
@@ -162,10 +164,13 @@ export function routeCommand(text: string): RouteResult {
   // حذف التكرار مع الحفاظ على الترتيب.
   const uniqueAgents = Array.from(new Set(agents));
 
-  const keyword =
-    intent === 'analyze' || intent === 'draft' || intent === 'discover' || intent === 'verify'
-      ? extractKeyword(norm)
-      : undefined;
+  // المحافظة شرط مستقل، فلا تُستخدم أيضًا كاسم مؤسسة. الاستثناء: «حلل جامعة صنعاء» حيث لا اسم سواها.
+  let keyword: string | undefined;
+  if (intent === 'discover' || intent === 'verify') {
+    keyword = extractKeyword(withoutGovernorate);
+  } else if (intent === 'analyze' || intent === 'draft') {
+    keyword = extractKeyword(withoutGovernorate) ?? extractKeyword(norm);
+  }
 
   return {
     intent,
